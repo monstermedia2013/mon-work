@@ -1178,6 +1178,33 @@ const Thread = {
   }
 };
 
+/** 클립보드 복사: 권한이 막혀 있으면 예전 방식, 그것도 안 되면 창에 띄워 직접 복사 */
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg || '복사했어요.'); return; } catch (e) {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove();
+  if (ok) return toast(okMsg || '복사했어요.');
+  openModal({ title: '업무 복사', okText: '닫기', body: `<textarea class="input" rows="10" readonly id="cpText">${esc(text)}</textarea>`,
+    onOpen: f => { const t = $('#cpText', f); t.focus(); t.select(); }, onOk() {} });
+}
+
+/** 업무 보고 문구 */
+const Report = {
+  head(date) { const d = D.parse(date); return `${d.getMonth() + 1}/${d.getDate()}`; },
+  prod(date, tasks) {
+    return this.head(date) + '\n\n' + (tasks.length ? tasks.map(t => '* ' + t.text).join('\n') : '* (업무 없음)');
+  },
+  sns(date, tasks) {
+    return this.head(date) + '\n' + tasks.map(t => {
+      const line = `[${Types.get('SNS', t.type).short}] ${t.client}${t.done ? '' : '*진행중'}`;
+      return t.link ? line + '\n' + t.link : line;
+    }).join('\n');
+  }
+};
+
 /** 코멘트 개수 배지 */
 function cmtBadge(list, extraCls) {
   if (!list || !list.length) return '';
@@ -1444,11 +1471,13 @@ PAGES['sns.today'] = {
           ${w ? `<input class="input qi" data-qi="${esc(p.id)}" placeholder="블 르봄 ↵  (유형 업체 / 메모)">` : ''}
           <div class="pcard-foot">
             <button class="btn sm" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('chat', 14)} ${has('ceo') ? '피드백' : '코멘트'} ${cardCm.length || ''}</button>
+            <button class="btn sm" data-copyday="${esc(p.id)}">${icon('copy', 14)} 복사</button>
             ${w && mine.some(t => !t.done) ? `<button class="btn sm" data-carry="${esc(p.id)}" title="미완료를 다음 영업일로">이월 →</button>` : ''}
           </div></div>`;
       }).join('') : `<div class="card empty" style="grid-column:1/-1"><div class="big">👥</div>SNS팀 직원이 아직 없어요.<br>관리 > 직원 관리에서 승인하거나 등록해주세요.</div>`;
       const board = $('#board', el);
       Sns.bind(board, ctx);
+      $$('[data-copyday]', board).forEach(btn => btn.onclick = () => copyText(Report.sns(date, all.filter(t => t.ownerId === btn.dataset.copyday)), `${Report.head(date)} 업무를 복사했어요.`));
       $$('[data-qi]', board).forEach(inp => QuickInput.attach(inp, 'SNS', v => Sns.add(ctx, inp.dataset.qi, date, v)));
       if (ctx.focus) { const f = $(`[data-qi="${ctx.focus.split('|')[0]}"]`, board); ctx.focus = null; if (f) f.focus(); }
       $$('[data-card]', board).forEach(b => b.onclick = () => Thread.open({
@@ -1739,6 +1768,7 @@ PAGES['prod.today'] = {
           <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}</h3>
             <span class="sub">오늘 할 일 ${today.length}건 · 완료 ${d}건</span></div>${ring(d, today.length, 56)}
             <button class="btn sm" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('chat', 14)} ${has('ceo') ? '피드백' : '코멘트'} ${cardCm.length || ''}</button>
+            <button class="btn sm" data-copyday="${esc(p.id)}">${icon('copy', 14)} 복사</button>
             <button class="btn sm" data-cal="${esc(p.id)}">${icon('calendar', 14)} 달력</button></div>
           ${ceoLast ? `<div class="ceo-note" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('crown', 14)}<span>${esc(ceoLast.text)}</span></div>` : ''}
           <div class="pwide-cols">
@@ -1758,6 +1788,7 @@ PAGES['prod.today'] = {
       $$('[data-addtoday]', board).forEach(inp => Prod.enter(inp, v => Prod.add(ctx, inp.dataset.addtoday, date, v)));
       $$('[data-addweek]', board).forEach(inp => Prod.enter(inp, v => Prod.add(ctx, inp.dataset.addweek, sun, v, true)));
       $$('[data-cal]', board).forEach(b => b.onclick = () => App.go('prod.calendar', { owner: b.dataset.cal, month: date.slice(0, 7) }));
+      $$('[data-copyday]', board).forEach(b => b.onclick = () => copyText(Report.prod(date, ctx.tasks.filter(t => t.ownerId === b.dataset.copyday && !t.weekly && t.start <= date && t.end >= date)), `${Report.head(date)} 업무를 복사했어요.`));
       $$('[data-goproj]', board).forEach(b => b.onclick = () => App.go('prod.projects', { open: b.dataset.goproj }));
       $$('[data-card]', board).forEach(b => b.onclick = () => Thread.open({
         team: 'PROD', kind: '담당자', targetId: b.dataset.card, title: `${b.dataset.name} · ${D.label(date)}`, sub: '그날 업무 전체에 대한 코멘트',
@@ -1798,6 +1829,7 @@ PAGES['prod.calendar'] = {
           <b>${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월</b><button class="icon-btn" data-m="1" aria-label="다음 달">${icon('right')}</button>
           <select class="input sm" id="monthSel" style="width:auto;margin-left:6px" title="이전 업무일지 바로가기">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월</option>`).join('')}</select></div></div>
       <div class="row wrap">${people.length > 1 ? `<select class="input" id="ownerSel" style="width:auto">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+        <button class="btn" id="copyToday">${icon('copy', 16)} 오늘 업무 복사</button>
         <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       ${w ? '' : `<div class="muted" style="margin-bottom:10px">${esc(ownerObj.name)}님의 달력은 보기와 코멘트만 할 수 있어요.</div>`}
       <div class="card cal-wrap"><div class="cal" id="cal">${skeleton(8)}</div></div>`;
@@ -1805,6 +1837,7 @@ PAGES['prod.calendar'] = {
     $('#monthSel', el).onchange = e => App.go('prod.calendar', { owner, month: e.target.value });
     const os = $('#ownerSel', el); if (os) os.onchange = e => App.go('prod.calendar', { owner: e.target.value, month });
     $('#refresh', el).onclick = () => load();
+    $('#copyToday', el).onclick = () => copyText(Report.prod(BOOT.today, ctx.tasks.filter(t => !t.weekly && t.start <= BOOT.today && t.end >= BOOT.today)), '오늘 업무를 복사했어요.');
 
     const weeks = [];
     for (let s = gridStart; s <= gridEnd; s = D.add(s, 7)) weeks.push(s);
@@ -2134,7 +2167,7 @@ PAGES['prod.homepage'] = {
       <td class="c">${Hp.kindChip(it.kind)}</td>
       <td>${canRow ? `<button class="linkbtn" data-edit title="눌러서 수정">${esc(it.client)}</button>` : `<b>${esc(it.client)}</b>`}</td>
       <td class="c num"><span class="exp ${cls}">${esc(r.exp || '-')}</span></td>
-      <td class="c">${canRow && !done ? `<select class="cellsel dec-${esc(dec)}" data-dec>${HP_DECISIONS.map(d => `<option ${d === dec ? 'selected' : ''}>${d}</option>`).join('')}</select>` : `<span class="dec d-${esc(dec)}">${esc(dec)}</span>`}</td>
+      <td class="c">${canRow ? `<select class="cellsel dec-${esc(dec)}" data-dec>${HP_DECISIONS.map(d => `<option ${d === dec ? 'selected' : ''}>${d}</option>`).join('')}</select>` : `<span class="dec d-${esc(dec)}">${esc(dec)}</span>`}</td>
       <td class="c">${canRow ? `<select class="cellsel prog-${esc(r.prog)}" data-prog>${['대기', '갱신완료', '확인완료'].map(p => `<option ${p === r.prog ? 'selected' : ''}>${p}</option>`).join('')}</select>` : `<span class="stp s-${esc(r.prog)}">${esc(r.prog)}</span>`}</td>
       <td>${canRow ? `<input class="cellin" data-memo value="${esc(it.memo)}" placeholder="-">` : esc(it.memo)}</td>
       <td class="c">${canRow ? `<input class="cellin ${paid ? '' : 'is-empty'}" type="date" data-paid value="${esc(paid)}" title="수금날짜">` : esc(paid || '-')}</td>
@@ -2152,7 +2185,16 @@ PAGES['prod.homepage'] = {
       const ed = $('[data-edit]', tr);
       if (ed) ed.onclick = () => PAGES['prod.homepage'].edit(it, set);
       const dec = $('[data-dec]', tr);
-      if (dec) dec.onchange = () => run(dec, call('hp.decide', { id: it.id, decision: dec.value }).then(d => { toast(`${it.client}: ${dec.value}`); return d; }));
+      if (dec) dec.onchange = () => {
+        const v = dec.value;
+        if (r.prog === '갱신완료' && r.h) {
+          // 이미 갱신완료한 건: 결정을 바꾸면 갱신완료를 취소하고 새 결정으로
+          if (v === r.h.decision) return;
+          if (!confirm(`${it.client} (${it.kind})\n갱신 완료를 취소하고 '${v}'(으)로 바꿀까요?\n종료일이 ${r.h.before}(으)로 돌아가요.`)) return draw();
+          return run(dec, call('hp.undo', { id: r.h.id, row: r.h.row }).then(() => call('hp.decide', { id: it.id, decision: v })).then(d => { toast(`${it.client}: ${v}`); return d; }));
+        }
+        run(dec, call('hp.decide', { id: it.id, decision: v }).then(d => { toast(`${it.client}: ${v}`); return d; }));
+      };
       const prog = $('[data-prog]', tr);
       if (prog) prog.onchange = () => {
         const v = prog.value;
