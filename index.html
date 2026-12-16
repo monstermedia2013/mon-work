@@ -1,0 +1,2745 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>몬스터미디어 업무보드</title>
+  <meta name="robots" content="noindex">
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --bg:#F7F8FA; --card:#FFFFFF; --line:#E8EBF0; --line2:#F0F2F5;
+  --text:#1A1D23; --sub:#5F6672; --muted:#9AA1AD;
+  --primary:#3B5BFD; --primary-weak:#EEF2FF;
+  --ok:#22A06B; --warn:#F2994A; --danger:#EB5757; --ceo:#F5B700; --ceo-weak:#FFF8DB;
+  --radius:14px; --radius-sm:10px;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 4px 14px rgba(16,24,40,.06);
+  --shadow-lg:0 12px 40px rgba(16,24,40,.16);
+  --top:60px; --side:224px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--primary);text-decoration:none}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
+h1{font-size:22px} h2{font-size:18px} h3{font-size:15px}
+.muted{color:var(--muted)} .sub{color:var(--sub)}
+.row{display:flex;align-items:center;gap:8px} .grow{flex:1}
+.wrap{flex-wrap:wrap}
+.hide{display:none!important}
+
+/* ----- 상단 바 ----- */
+.topbar{position:fixed;inset:0 0 auto 0;height:var(--top);background:#fff;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:16px;padding:0 20px;z-index:20}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;cursor:pointer;white-space:nowrap}
+.logo-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#3B5BFD,#7C5CFF);color:#fff;
+  display:grid;place-items:center;font-size:13px;font-weight:800}
+.logo small{font-weight:600;color:var(--sub);font-size:13px}
+.seg{display:inline-flex;background:var(--line2);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:8px;color:var(--sub);font-weight:600}
+.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.icon-btn{position:relative;border:0;background:transparent;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
+.icon-btn:hover{background:var(--line2)}
+.icon-btn.danger:hover{color:var(--danger);background:#FDECEC}
+.modal-head h2 .input{font-size:15px;font-weight:600}
+.badge{position:absolute;top:4px;right:4px;min-width:16px;height:16px;border-radius:8px;background:var(--danger);color:#fff;
+  font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.me{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.me .name{font-weight:600}
+.role-tag{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--line2);color:var(--sub);font-weight:600}
+.role-tag.ceo{background:var(--ceo-weak);color:#9A7400}
+.role-tag.admin{background:var(--primary-weak);color:var(--primary)}
+
+/* ----- 사이드 메뉴 ----- */
+.side{position:fixed;top:var(--top);bottom:0;left:0;width:var(--side);background:#fff;border-right:1px solid var(--line);padding:16px 12px;overflow:auto;z-index:10}
+.nav-group{margin-bottom:18px}
+.nav-title{font-size:11px;font-weight:700;color:var(--muted);padding:0 10px 6px;letter-spacing:.04em}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;
+  padding:9px 10px;border-radius:9px;color:var(--sub);font-weight:600}
+.nav-item:hover{background:var(--line2);color:var(--text)}
+.nav-item.on{background:var(--primary-weak);color:var(--primary)}
+.nav-item svg{flex:none}
+.nav-item .badge{position:static;margin-left:auto}
+.main{margin-left:var(--side);padding:calc(var(--top) + 24px) 28px 48px;min-height:100vh}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.page-head .desc{color:var(--sub);margin-top:4px}
+
+/* ----- 카드 / 공통 요소 ----- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card.pad{padding:20px}
+.grid{display:grid;gap:16px}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--text);
+  height:36px;padding:0 14px;border-radius:10px;font-weight:600;white-space:nowrap}
+.btn:hover{background:var(--line2)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{filter:brightness(.95)}
+.btn.danger{color:var(--danger)}
+.btn.sm{height:30px;padding:0 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:default}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:13px;font-weight:600;color:var(--sub)}
+.input,select.input,textarea.input{height:38px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;outline:none;width:100%}
+textarea.input{height:auto;min-height:80px;padding:10px 12px;resize:vertical}
+.input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-weak)}
+.check{display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-weight:500}
+.avatar{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.avatar.sm{width:26px;height:26px;font-size:11px}
+.avatar.lg{width:44px;height:44px;font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--line2);color:var(--sub)}
+.pill.ok{background:#E7F6EE;color:var(--ok)} .pill.warn{background:#FFF1E6;color:#C2610C} .pill.danger{background:#FDECEC;color:var(--danger)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button{border:0;background:transparent;padding:10px 14px;font-weight:600;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:6px;align-items:center}
+.tabs button.on{color:var(--text);border-color:var(--text)}
+.tabs .badge{position:static}
+.table{width:100%;border-collapse:collapse}
+.table th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.table td{padding:12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.table tr:last-child td{border-bottom:0}
+.table-wrap{overflow-x:auto;overflow-y:hidden}
+.empty{padding:48px 20px;text-align:center;color:var(--muted)}
+.empty .big{font-size:32px;margin-bottom:8px}
+
+/* ----- 팀 선택 ----- */
+.team-select{max-width:880px;margin:24px auto 0}
+.team-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:28px}
+.team-card{border:1px solid var(--line);background:#fff;border-radius:20px;padding:28px;text-align:left;box-shadow:var(--shadow);transition:.15s}
+.team-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);border-color:transparent}
+.team-card .ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;margin-bottom:18px}
+.team-card h2{font-size:20px;margin-bottom:6px}
+.team-card p{color:var(--sub);margin:0 0 18px}
+.team-card .avatars{display:flex}
+.team-card .avatars .avatar{border:2px solid #fff;margin-left:-8px}
+.team-card .avatars .avatar:first-child{margin-left:0}
+
+/* ----- 준비 중 ----- */
+.soon{padding:64px 20px;text-align:center}
+.soon .ico{width:64px;height:64px;border-radius:18px;background:var(--primary-weak);color:var(--primary);display:grid;place-items:center;margin:0 auto 16px}
+
+/* ----- 토스트 / 모달 / 스켈레톤 ----- */
+.toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:100;align-items:center}
+.toast{background:#1A1D23;color:#fff;padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-lg);font-weight:500;animation:pop .2s ease}
+.toast.err{background:var(--danger)}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+dialog.modal{border:0;border-radius:18px;padding:0;width:min(480px,calc(100vw - 32px));box-shadow:var(--shadow-lg)}
+dialog.modal::backdrop{background:rgba(16,24,40,.4)}
+.modal-head{padding:20px 22px 0;display:flex;align-items:center;justify-content:space-between}
+.modal-body{padding:18px 22px}
+.modal-foot{padding:0 22px 20px;display:flex;justify-content:flex-end;gap:8px}
+.skel{background:linear-gradient(90deg,#EEF0F3 25%,#F6F7F9 50%,#EEF0F3 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:10px}
+@keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+.color-dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.color-dot.on{box-shadow:0 0 0 2px var(--text)}
+.type-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;margin:0 6px 6px 0}
+.type-chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.type-chip button{border:0;background:transparent;color:var(--muted);padding:0 4px}
+
+/* ----- 업무 공용 ----- */
+.tbadge{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;border-radius:7px;font-size:11.5px;font-weight:700;
+  color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);flex:none}
+.task{display:flex;align-items:center;gap:8px;padding:7px 6px;border-radius:9px;min-height:36px}
+.task:hover{background:#F6F7F9}
+.task .tchk{width:18px;height:18px;accent-color:var(--ok);flex:none;cursor:pointer;margin:0}
+.task .tdot{width:12px;height:12px;border-radius:50%;border:2px solid #C9CED6;flex:none;margin:0 3px}
+.task .tdot.on{background:var(--ok);border-color:var(--ok)}
+.task .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;font-weight:500}
+.task.done .tname{color:var(--muted);text-decoration:line-through;text-decoration-color:#C9CED6}
+.task .tlink{color:var(--primary);display:grid;place-items:center;flex:none}
+.task .nolink{width:9px;height:9px;border-radius:50%;background:#F5B700;flex:none;cursor:pointer;margin:0 3px}
+.task.dragging{opacity:.4}
+.cbadge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--sub);background:var(--line2);border-radius:999px;padding:2px 7px;cursor:pointer;flex:none}
+.cbadge.ceo{background:var(--ceo-weak);color:#9A7400}
+.cbadge.new{box-shadow:0 0 0 2px var(--danger) inset}
+.legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12.5px;color:var(--sub)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.datenav{display:flex;align-items:center;gap:4px;margin-top:6px}
+.datenav b{font-size:15px;padding:0 4px}
+.ceo-bar{display:flex;align-items:center;gap:10px;background:var(--ceo-weak);border:1px solid #F3DA7A;color:#7A5C00;padding:10px 14px;border-radius:12px;margin-bottom:16px}
+.ceo-bar span{flex:1}
+
+/* ----- 오늘 한눈에 ----- */
+.sumbar{display:flex;flex-wrap:wrap;align-items:center;gap:28px;padding:16px 20px;margin-bottom:16px}
+.sumbar > div{display:flex;align-items:baseline;gap:8px}
+.sumbar .big{font-size:24px;font-weight:800}
+.sumbar .big small{font-size:15px;color:var(--muted);font-weight:600}
+.sumbar .big.warn{color:#C28A00}
+.sumbar .legend{margin-left:auto}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
+.pcard{padding:18px;border-top:4px solid var(--c)}
+.pcard-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.pcard-head h3{font-size:16px}
+.tasks{display:flex;flex-direction:column;gap:1px;margin:0 -6px 10px}
+.pcard .qi{margin-top:4px}
+.pcard-foot{display:flex;gap:6px;margin-top:10px;justify-content:space-between}
+.ceo-note{display:flex;gap:8px;align-items:flex-start;background:var(--ceo-weak);border:1px solid #F3DA7A;color:#6B5100;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:13px;cursor:pointer}
+.ceo-note svg{flex:none;margin-top:2px;color:#C99700}
+.ring{flex:none}
+body.tv .topbar,body.tv .side,body.tv .bottom-nav,body.tv .page-head .row{display:none!important}
+body.tv .main{margin-left:0;padding:20px}
+body.tv .board{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+body.tv .task{font-size:15px}
+
+/* ----- 빠른 입력 ----- */
+.qi-wrap{position:relative}
+.qi-dd{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);z-index:30;padding:6px;min-width:220px}
+.qi-opt{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;cursor:pointer}
+.qi-opt.on,.qi-opt:hover{background:var(--primary-weak)}
+.qi-hint{font-size:12px;color:var(--muted);padding:6px 8px}
+.input.sm{height:32px;font-size:13px;padding:0 8px}
+
+/* ----- 주간 보드 ----- */
+.week-wrap{overflow:auto}
+.week{display:grid;grid-template-columns:140px repeat(5,minmax(190px,1fr)) minmax(190px,1fr);min-width:1250px}
+.wk-h{padding:12px;border-bottom:1px solid var(--line);background:#FAFBFC;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;z-index:2}
+.wk-h.today{background:var(--primary-weak)}
+.wk-h.off b{color:var(--danger)}
+.wk-name{padding:12px;border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);display:flex;flex-direction:column;gap:4px;justify-content:flex-start}
+.wk-cell{padding:6px;border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);min-height:90px;display:flex;flex-direction:column;gap:1px;position:relative}
+.wk-cell.today{background:#FAFBFF}
+.wk-cell.over{background:var(--primary-weak);outline:2px dashed var(--primary);outline-offset:-3px}
+.wk-cell .task{padding:5px 4px;min-height:30px;font-size:13px}
+.wk-add{border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:8px;height:28px;margin-top:4px;opacity:0;transition:.1s}
+.wk-cell:hover .wk-add,.wk-add:focus{opacity:1}
+.wk-cmt{padding:10px;border-bottom:1px solid var(--line2);cursor:pointer;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.wk-cmt:hover{background:#FAFBFC}
+.wk-cmt-item{background:var(--line2);border-radius:8px;padding:6px 8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.wk-cmt-item.ceo{background:var(--ceo-weak);color:#6B5100}
+
+/* ----- 코멘트 ----- */
+.thread{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.cmt{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.cmt.reply{margin-left:24px;background:#FAFBFC}
+.cmt.ceo{border-color:#F3DA7A;background:var(--ceo-weak)}
+.cmt-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.cmt-text{margin:6px 0;white-space:normal;word-break:break-word}
+.cmt-act{display:flex;gap:6px}
+.ceo-tag{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:#9A7400;background:#FFEFB0;border-radius:6px;padding:1px 6px}
+.thread-reply{margin-top:10px;font-size:13px;color:var(--sub);display:flex;align-items:center;gap:8px}
+
+/* ----- 제작 공용 ----- */
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* ----- 표 공통 정렬 ----- */
+.table{table-layout:auto}
+.table th.c,.table td.c{text-align:center}
+.table th.r,.table td.r{text-align:right}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.table td.ell{max-width:0}
+.table thead th{background:#FAFBFC}
+.table.kv th{width:130px;color:var(--sub);font-weight:600;font-size:13px;background:none;border-bottom:1px solid var(--line2)}
+.table.kv td{padding:10px 12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.stat span{font-size:12.5px;color:var(--sub);font-weight:600}
+.stat b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat b small{font-size:14px;color:var(--muted);font-weight:600;margin-left:2px}
+@media (max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.icon-btn.sm{width:30px;height:30px;border-radius:8px}
+.settings{display:flex;flex-direction:column;gap:16px;max-width:760px}
+.settings h3{font-size:16px}
+.hol-list{margin-top:12px;display:flex;flex-direction:column}
+.hol-row{display:flex;align-items:center;gap:12px;padding:6px 4px;border-top:1px solid var(--line2);font-size:14px}
+.hol-row:first-child{border-top:0}
+.ptype{display:inline-grid;place-items:center;height:20px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);flex:none}
+.ptask .tname small{font-weight:500}
+.st-ing{color:var(--primary);font-weight:700;margin-left:4px}
+.pj-chip{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:11px;color:#8A5A00;background:#FFF4E0;border-radius:6px;padding:1px 6px;vertical-align:1px}
+.pbar{flex:1;height:7px;border-radius:99px;background:#EEF0F3;overflow:hidden;min-width:40px}
+.pbar i{display:block;height:100%;background:linear-gradient(90deg,#F2994A,#F5B041);border-radius:99px}
+.stage{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;flex:none}
+.s-기획{background:#EEF0FF;color:#4E5BD8}.s-제작{background:#FFF1E6;color:#C2610C}.s-검수{background:#F3ECFF;color:#7C3AED}.s-완료{background:#E7F6EE;color:var(--ok)}
+.pc-proj{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:8px;cursor:pointer;font-size:13px}
+.pc-proj:hover{background:#F6F7F9}
+.seg-pick{display:flex;gap:4px;background:var(--line2);padding:3px;border-radius:10px}
+.seg-pick label{flex:1;margin:0}
+.seg-pick input{display:none}
+.seg-pick span{display:block;text-align:center;padding:7px 0;border-radius:8px;font-size:13px;cursor:pointer;color:var(--sub)}
+.seg-pick input:checked + span{background:#fff;color:var(--text);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.memo-ro{background:#FAFBFC;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;min-height:34px}
+.quickbar{display:flex;gap:8px;align-items:center;padding:10px;margin-bottom:12px;flex-wrap:wrap}
+
+/* ----- 업무 달력 ----- */
+.cal-wrap{overflow:auto;padding:0}
+.cal{min-width:1100px}
+.cal-head,.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 230px}
+.cal-head > div{padding:10px;font-size:12.5px;font-weight:700;color:var(--sub);background:#FAFBFC;border-bottom:1px solid var(--line)}
+.cal-head .sun{color:var(--danger)} .cal-head .sat{color:#2F80ED}
+.cal-week{border-bottom:1px solid var(--line)}
+.cal-day{border-right:1px solid var(--line2);z-index:0}
+.cal-day.out{background:#FAFAFB}
+.cal-day.today{background:#F5F7FF}
+.cal-num,.cal-list,.cal-bar{position:relative;z-index:1}
+.cal-num{padding:6px 8px 2px;font-size:13px;font-weight:700;pointer-events:none}
+.cal-num.off span{color:var(--danger)}
+.cal-num.out span{color:#C4C9D1}
+.cal-num.today span{background:var(--primary);color:#fff;border-radius:99px;padding:1px 7px}
+.cal-list{padding:2px 4px 8px;display:flex;flex-direction:column;gap:1px;min-height:60px;cursor:default}
+.cal-list[data-addday]{cursor:copy}
+.cal-list .task{padding:3px 4px;min-height:26px;font-size:12.5px;gap:5px}
+.cal-list .task .tchk{width:15px;height:15px}
+.cal-list .task{align-items:flex-start}
+.cal-list .task .tname{white-space:normal;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.cal-list .task .tchk,.cal-list .task .ptype,.cal-list .task .tdot{margin-top:1px}
+.cal-list .ptype{height:18px;font-size:10.5px;padding:0 4px}
+.cal-bar{margin:2px 3px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:7px;font-size:12.5px;font-weight:600;
+  background:color-mix(in srgb,var(--c) 16%,#fff);border-left:3px solid var(--c);overflow:hidden;white-space:nowrap}
+.cal-bar .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cal-bar .tname small{font-weight:500;color:var(--sub)}
+.cal-bar .tchk{width:14px;height:14px;margin:0;accent-color:var(--ok)}
+.cal-bar.done{opacity:.6}.cal-bar.done .tname{text-decoration:line-through}
+.cal-bar.cutl{border-top-left-radius:0;border-bottom-left-radius:0;border-left-style:dashed}
+.cal-bar.cutr{border-top-right-radius:0;border-bottom-right-radius:0}
+.cal-memo{padding:8px 10px;background:#FFFCF3;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.cal-memo label{font-size:11.5px;color:var(--sub);font-weight:700;margin-top:4px}
+.cal-memo textarea{font-size:12.5px;min-height:46px;padding:6px 8px;resize:vertical}
+
+/* ----- 제작 할 일 (단순형) ----- */
+.tlist{display:flex;flex-direction:column;gap:1px;margin-bottom:6px}
+.titem{display:flex;align-items:flex-start;gap:7px;padding:5px 6px;border-radius:8px;font-size:14px;line-height:1.4}
+.titem:hover{background:#F6F7F9}
+.titem .tchk{width:16px;height:16px;margin:2px 0 0;accent-color:var(--ok);flex:none;cursor:pointer}
+.titem .tdot{width:12px;height:12px;border-radius:50%;border:2px solid #C9CED6;flex:none;margin-top:4px}
+.titem .tdot.on{background:var(--ok);border-color:var(--ok)}
+.titem .ttext{flex:1;min-width:0;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere}
+.titem.done .ttext{color:var(--muted);text-decoration:line-through;text-decoration-color:#C9CED6}
+.titem .tops{display:none;gap:2px;flex:none}
+.titem:hover .tops{display:flex}
+.tbtn{border:0;background:transparent;color:var(--muted);width:22px;height:22px;border-radius:6px;display:grid;place-items:center;cursor:pointer;padding:0}
+.tbtn:hover{background:var(--line2);color:var(--text)}
+.pwide{padding:20px 22px;border-top:4px solid var(--c);margin-bottom:16px}
+.pwide .pcard-head{gap:12px;flex-wrap:wrap}
+.pwide-cols{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;margin-top:6px}
+.col-title{font-size:13px;font-weight:700;color:var(--sub);margin:4px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line2)}
+@media (max-width:860px){.pwide-cols{grid-template-columns:1fr}}
+.cal-week2{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 240px;border-bottom:1px solid var(--line)}
+.cal-cell{border-right:1px solid var(--line2);padding:0 4px 6px;min-height:110px;cursor:default;display:flex;flex-direction:column}
+.cal-cell[data-addday]{cursor:copy}
+.cal-cell.out{background:#FAFAFB}
+.cal-cell.today{background:#F5F7FF}
+.cal-cell .cal-num{padding:6px 4px 2px}
+.cal-cell.off .cal-num span{color:var(--danger)}
+.cal-cell.sat .cal-num span{color:#2F80ED}
+.cal-num .hol{font-style:normal;font-size:11.5px;font-weight:600;color:var(--danger);margin-left:6px;vertical-align:1px}
+.cal-cell.out .cal-num .hol{color:#E3A5A5}
+.cal-cell.out .cal-num span{color:#C4C9D1}
+.cal-cell.today .cal-num span{background:var(--primary);color:#fff;border-radius:99px;padding:1px 7px}
+.cal-cell .titem,.cal-memo .titem{font-size:12.5px;padding:3px 4px;gap:5px}
+.cal-cell .titem .tchk,.cal-memo .titem .tchk{width:14px;height:14px}
+.cal-add{font-size:12px;color:var(--muted);padding:2px 6px;opacity:0;margin-top:auto}
+.cal-cell:hover .cal-add{opacity:1}
+.cal-cell .input.sm{margin-top:auto}
+
+/* ----- 프로젝트 칸반 ----- */
+.kanban{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;overflow-x:auto;align-items:start}
+.kcol{background:#EEF0F4;border-radius:14px;padding:10px;min-height:200px;display:flex;flex-direction:column;gap:10px}
+.kcol.over{outline:2px dashed var(--primary);outline-offset:-4px;background:var(--primary-weak)}
+.kcol-h{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
+.kcard{padding:12px;cursor:pointer;transition:box-shadow .15s}
+.kcard:hover{box-shadow:var(--shadow-lg)}
+.kcard.dragging{opacity:.4}
+.kname{display:block;margin-top:4px;font-size:14.5px}
+.kempty{text-align:center;padding:16px 0;font-size:13px}
+@media (max-width:860px){.kanban{grid-template-columns:repeat(4,80vw)}}
+
+/* ----- 홈페이지 갱신 ----- */
+.hp-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;margin-bottom:12px}
+.hp-ctrl label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);font-weight:600}
+.hp-ctrl .input.sm{width:auto}
+.hp-table td{padding:7px 10px;font-size:13.5px}
+.linkbtn{border:0;background:none;padding:2px 0;font:inherit;font-weight:700;color:var(--text);cursor:pointer;text-align:left;border-bottom:1px dashed transparent}
+.linkbtn:hover{color:var(--primary);border-bottom-color:var(--primary)}
+.hp-table tr.muted-row .linkbtn{color:#9AA1AD;font-weight:600}
+.hp-table th{padding:10px}
+.hp-table tbody tr:hover{background:#FAFBFD}
+.hp-table tr.muted-row td{color:#9AA1AD}
+.exp{font-weight:600;font-variant-numeric:tabular-nums}
+.exp.over{color:var(--danger)} .exp.soon{color:#D9730D}
+.cellsel{border:1px solid transparent;border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#F1F2F4;color:var(--text)}
+.cellsel:hover{border-color:var(--line)}
+.cellsel.dec-갱신필요{background:#E8EEFF;color:#2F55E4}
+.cellsel.prog-갱신완료{background:#E7F6EE;color:var(--ok)}
+.cellsel.dec-갱신불필요{background:#FDECEC;color:#D64545}
+.cellsel.prog-확인완료{background:#F1F2F4;color:#8A94A6}
+.cellsel.dec-보류{background:#FFF8D6;color:#8A6D00}
+.cellsel.dec-미검토,.cellsel.prog-대기{background:#FFF;border-color:var(--line);color:var(--sub)}
+.cellin{border:1px solid transparent;border-radius:6px;padding:4px 6px;font:inherit;font-size:13px;background:transparent;width:100%;min-width:0;color:inherit}
+.cellin[type=date]{width:128px;text-align:center}
+.cellin.is-empty:not(:focus){color:transparent}
+.cellin.is-empty:not(:focus)::-webkit-datetime-edit{color:transparent}
+.table td.c .cellsel{min-width:96px;text-align:center}
+.cellin:hover{border-color:var(--line)} .cellin:focus{border-color:var(--primary);background:#fff;outline:0}
+.s-대기{background:#FFF;color:var(--sub);border:1px solid var(--line)}
+.nowrap{white-space:nowrap}
+.btn.more{display:block;margin:12px auto}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.filters{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding:10px 14px;margin-bottom:12px}
+.chips{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.chips .sub{font-size:12px;margin-right:4px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--sub);cursor:pointer}
+.chip.on{background:var(--text);border-color:var(--text);color:#fff}
+.dd{display:inline-block;font-size:11.5px;font-weight:700;border-radius:7px;padding:3px 8px;white-space:nowrap}
+.dd.over{background:#FDECEC;color:var(--danger)} .dd.soon{background:#FFF1E6;color:#C2610C} .dd.later{background:var(--line2);color:var(--sub)}
+.dd.done{background:#E7F6EE;color:var(--ok)} .dd.none{background:#FFF8D6;color:#8A6D00}
+.kchip{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--line2);color:var(--sub)}
+.k-호스팅{background:#EEF0FF;color:#4E5BD8} .k-SSL{background:#E7F6EE;color:#1E8A55} .k-도메인{background:#FFF1E6;color:#C2610C}
+.dec,.stp{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--line2);color:var(--sub);white-space:nowrap}
+.d-갱신필요{background:#E8EEFF;color:#2F55E4} .d-갱신불필요{background:#FDECEC;color:#D64545} .d-보류{background:#FFF8D6;color:#8A6D00}
+.s-결정대기{background:#FFF8D6;color:#8A6D00} .s-갱신대기{background:#EEF0FF;color:#4E5BD8} .s-갱신완료{background:#E7F6EE;color:var(--ok)} .s-확인완료{background:#F1F2F4;color:#8A94A6}
+.hp-list{display:flex;flex-direction:column;gap:6px}
+.hp-row{padding:0;overflow:hidden}
+.hp-row.over{border-left:3px solid var(--danger)}
+.hp-main{display:grid;grid-template-columns:92px 64px minmax(160px,1fr) 190px 84px 76px 180px;gap:10px;align-items:center;padding:10px 14px;cursor:pointer}
+.hp-main:hover{background:#FAFBFC}
+.hp-name{display:flex;flex-direction:column;min-width:0}
+.hp-name b,.hp-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-name span{font-size:12px}
+.hp-date{font-size:13px;white-space:nowrap}
+.hp-act{display:flex;gap:6px;justify-content:flex-end}
+.hp-detail{border-top:1px solid var(--line2);padding:12px 14px;background:#FCFCFD}
+.hp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;font-size:13px}
+.hp-grid label,.hp-form label{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.hp-form{display:flex;gap:10px;align-items:flex-end;margin-top:10px;flex-wrap:wrap}
+.hp-form .field{margin:0}
+.hp-hist{font-size:12.5px;padding:3px 0}
+.warnbox{background:#FFF8D6;border:1px solid #F3DA7A;color:#6B5100;border-radius:10px;padding:8px 10px;margin-bottom:12px;font-size:13px}
+.hpbar{display:flex;gap:12px;align-items:center;padding:12px 16px;margin-bottom:16px;cursor:pointer}
+.hpbar b{font-size:18px}
+tr.inactive td{opacity:.5}
+@media (max-width:860px){
+  .hp-main{grid-template-columns:80px 1fr auto;grid-template-areas:none}
+  .hp-main > div:nth-child(2),.hp-main > div:nth-child(5),.hp-main > div:nth-child(6){display:none}
+  .hp-date{grid-column:2}
+  .hp-grid{grid-template-columns:1fr 1fr}
+}
+
+/* ----- 로그인 ----- */
+body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logged-out .bottom-nav{display:none!important}
+.login{min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:48px 16px;
+  background:radial-gradient(1200px 500px at 50% -10%,#E8EDFF,transparent),var(--bg)}
+.login-box{width:100%;max-width:520px;padding:32px}
+.login-group{margin-bottom:18px}
+.login-group .nav-title{padding:0 0 8px}
+.name-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.name-btn{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font-weight:600;text-align:left;transition:.12s}
+.name-btn:hover{border-color:var(--primary);background:var(--primary-weak)}
+.input.pin{height:52px;font-size:24px;letter-spacing:.4em;text-align:center}
+.login-foot{margin-top:22px;padding-top:18px;border-top:1px solid var(--line2);color:var(--sub);text-align:center}
+.msg-err{color:var(--danger);min-height:20px;margin:12px 0 0}
+.team-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.team-pick label{border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;cursor:pointer;font-weight:600;color:var(--text)}
+.team-pick input{display:none}
+.team-pick label:has(input:checked){border-color:var(--primary);background:var(--primary-weak);color:var(--primary)}
+
+/* ----- 하단 메뉴 (모바일) ----- */
+.bottom-nav{display:none}
+@media (max-width:860px){
+  .side{display:none}
+  .main{margin-left:0;padding:calc(var(--top) + 16px) 14px 90px}
+  .topbar{padding:0 12px;gap:8px}
+  .logo small,.me .name,.me .role-tag{display:none}
+  .seg button{padding:6px 10px}
+  .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:20;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .bottom-nav button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--sub);font-weight:600;padding:4px 0;position:relative}
+  .bottom-nav button.on{color:var(--primary)}
+  .bottom-nav .badge{top:0;right:calc(50% - 20px)}
+  .table th,.table td{padding:10px 8px}
+}
+</style>
+
+</head>
+<body class="logged-out">
+  <header class="topbar" id="topbar"></header>
+  <nav class="side" id="side"></nav>
+  <main class="main" id="main"></main>
+  <nav class="bottom-nav" id="bottomNav"></nav>
+  <div class="login hide" id="login"></div>
+  <div class="toasts" id="toasts"></div>
+  <dialog class="modal" id="modal"></dialog>
+  <script>
+    window.BOOT = { appName: '몬스터미디어 업무보드', page: new URLSearchParams(location.search).get('page') || '' };
+    window.API_URL = "https://script.google.com/macros/s/AKfycbyFVB2wYaQQOHmga6MqCXtZzmoSrg9VvEWKzzC7JpAyxZ1-uEpAaM9DtXaH5iAvTt7x/exec";
+  </script>
+  <script>
+/* ===== 공용 도구 ===== */
+const $ = (sel, el) => (el || document).querySelector(sel);
+const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ===== 로그인 토큰 (이 기기 유지: localStorage / 아니면 sessionStorage) ===== */
+const TOKEN_KEY = 'mmwb_token';
+const Store = {
+  get(k) { try { return sessionStorage.getItem(k) || localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  setToken(t, remember) {
+    try {
+      localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY);
+      (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, t);
+    } catch (e) { window._memToken = t; }
+  },
+  token() { return this.get(TOKEN_KEY) || window._memToken || ''; },
+  clear() { try { localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} window._memToken = ''; },
+  local(k, v) {
+    try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; }
+  }
+};
+
+/** 서버 호출 → Promise. 로그인이 풀리면 로그인 화면으로 */
+function call(method, payload) {
+  const onErr = msg => {
+    if (msg.indexOf('로그인이 필요합니다') >= 0 && !Login.active) {
+      Store.clear();
+      Login.show('로그인이 만료되었습니다. 다시 로그인해주세요.');
+    }
+    return new Error(msg);
+  };
+  // GitHub Pages 화면: 구글 쿠키 없이 데이터 창구(doPost)로 직접 요청 → 크롬 다중 계정 오류 없음
+  if (window.API_URL) {
+    return fetch(window.API_URL, {
+      method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ method, payload: payload || {}, token: Store.token() })
+    }).then(r => { if (!r.ok) throw new Error('서버 연결 오류 (' + r.status + ')'); return r.json(); },
+      () => { throw new Error('서버에 연결하지 못했어요. 인터넷 연결을 확인해주세요.'); })
+      .then(r => { if (!r.ok) throw onErr(r.error || '오류가 발생했습니다.'); return r.data; });
+  }
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(err => reject(onErr(err && err.message ? err.message : String(err))))
+      .api(method, payload || {}, Store.token());
+  });
+}
+
+/** 주소 기록 (뒤로가기): Apps Script 화면이면 google.script.history, 아니면 브라우저 history */
+const Hist = {
+  on(fn) {
+    if (window.API_URL) window.addEventListener('popstate', e => fn(e.state || {}));
+    else google.script.history.setChangeHandler(e => fn(e.state || {}));
+  },
+  put(replace, state) {
+    if (window.API_URL) {
+      const u = new URL(location.href); u.searchParams.set('page', state.page);
+      history[replace ? 'replaceState' : 'pushState'](state, '', u);
+    } else google.script.history[replace ? 'replace' : 'push'](state, { page: state.page });
+  }
+};
+
+function toast(msg, isErr) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (isErr ? ' err' : '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), isErr ? 5000 : 2600);
+}
+
+function fail(err) {
+  console.error(err);
+  toast((err && err.message) || '오류가 발생했습니다.', true);
+}
+
+const ICON = {
+  today: '<path d="M8 2v3M16 2v3M3.5 9h17M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="m9 15 2 2 4-4"/>',
+  week: '<path d="M3 5h18M3 12h18M3 19h18M8 3v18M16 3v18"/>',
+  goal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/>',
+  project: '<rect x="3" y="3" width="7" height="18" rx="2"/><rect x="14" y="3" width="7" height="11" rx="2"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M8 7h4M8 11h4M8 15h4M2 21h20"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  tv: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  crown: '<path d="m2 7 5 5 5-8 5 8 5-5-2 12H4L2 7Z"/>',
+  sns: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>',
+  prod: '<path d="m14.7 6.3 3 3M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  ext: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  rocket: '<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1Z"/><path d="M12 15l-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2Z"/>'
+};
+function icon(name, size) {
+  const s = size || 18;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ''}</svg>`;
+}
+
+function initials(name) {
+  const n = String(name || '?').trim();
+  return n.length >= 3 && /[가-힣]/.test(n) ? n.slice(1, 3) : n.slice(0, 2).toUpperCase();
+}
+function avatar(u, size) {
+  return `<span class="avatar ${size || ''}" style="background:${esc(u.color || '#5B6CFF')}" title="${esc(u.name)}">${esc(initials(u.name))}</span>`;
+}
+
+function roleTags(roles) {
+  return (roles || []).map(r => `<span class="role-tag ${r}">${esc(BOOT.roleNames[r] || r)}</span>`).join(' ');
+}
+
+function has(role) { return BOOT.me.roles.indexOf(role) >= 0; }
+
+/** 모달: fields는 HTML 문자열. onOk(form)이 Promise를 반환하면 완료 후 닫힘 */
+function openModal(opt) {
+  const dlg = $('#modal');
+  dlg.innerHTML = `
+    <form method="dialog" id="modalForm">
+      <div class="modal-head"><h2>${esc(opt.title)}</h2>
+        <button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
+      <div class="modal-body">${opt.body || ''}</div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close>취소</button>
+        <button type="submit" class="btn ${opt.danger ? 'danger' : 'primary'}" id="modalOk">${esc(opt.okText || '저장')}</button>
+      </div>
+    </form>`;
+  const form = $('#modalForm', dlg);
+  $$('[data-close]', dlg).forEach(b => b.onclick = () => dlg.close());
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const ok = $('#modalOk', dlg);
+    ok.disabled = true;
+    try {
+      await opt.onOk(form);
+      dlg.close();
+    } catch (e) { fail(e); }
+    ok.disabled = false;
+  };
+  if (opt.onOpen) opt.onOpen(form);
+  dlg.showModal();
+  const first = $('input:not([type=checkbox]):not([type=hidden]),select,textarea', form);
+  if (first) first.focus();
+}
+
+function skeleton(lines) {
+  return Array.from({ length: lines || 4 }, (_, i) => `<div class="skel" style="height:${i ? 44 : 28}px;margin-bottom:12px;width:${i ? 100 : 40}%"></div>`).join('');
+}
+
+function soon(title, step, desc) {
+  return `<div class="card soon">
+    <div class="ico">${icon('rocket', 28)}</div>
+    <h2>${esc(title)}</h2>
+    <span class="pill">준비 중</span>
+  </div>`;
+}
+
+/* ===== 라우팅·화면 틀 ===== */
+const NAV = {
+  SNS: [
+    { page: 'sns.today', label: '오늘 한눈에', icon: 'today' },
+    { page: 'sns.week', label: '주간 보드', icon: 'week' },
+    { page: 'sns.goals', label: '월간 목표', icon: 'goal' },
+    { page: 'sns.person', label: '담당자', icon: 'person' }
+  ],
+  PROD: [
+    { page: 'prod.today', label: '오늘 한눈에', icon: 'today' },
+    { page: 'prod.calendar', label: '업무 달력', icon: 'calendar' },
+    { page: 'prod.projects', label: '프로젝트', icon: 'project' },
+    { page: 'prod.homepage', label: '홈페이지 갱신', icon: 'globe' },
+    { page: 'prod.payments', label: '정기결제', icon: 'card' }
+  ]
+};
+const ADMIN_NAV = [
+  { page: 'admin.staff', label: '직원 관리', icon: 'users', badge: () => BOOT.pending },
+  { page: 'admin.settings', label: '기본 설정', icon: 'gear' }
+];
+
+const PAGES = {}; // page key → { title, render(el, params), roles? }
+
+const App = {
+  page: null,
+  params: {},
+  team: null,
+
+  /** 첫 진입: 저장된 토큰이 있으면 바로, 없으면 로그인 화면 */
+  async start() {
+    Hist.on(st => { if (st.page && BOOT.me) this.go(st.page, st.params || {}, { noPush: true }); });
+    if (!Store.token()) return Login.show();
+    $('#main').innerHTML = `<div style="max-width:720px;margin:40px auto">${skeleton(6)}</div>`;
+    try {
+      const boot = await call('app.bootstrap', { page: BOOT.page });
+      this.enter(boot);
+    } catch (e) {
+      if (!Login.active) Login.show();
+    }
+  },
+
+  /** 로그인 성공 후 화면 시작 */
+  enter(boot) {
+    Object.assign(BOOT, boot);
+    BOOT.lastTeam = Store.local('mmwb_lastTeam');
+    Login.hide();
+    this.team = null;
+    this.go(this.initialPage(), {}, { replace: true });
+  },
+
+  initialPage() {
+    const p = BOOT.page;
+    if (p && PAGES[p] && this.allowed(p)) return p;
+    if (has('ceo')) return 'ceo';
+    const t = BOOT.lastTeam || (has('staff') && BOOT.me.team) || '';
+    if (t === 'SNS') return 'sns.today';
+    if (t === 'PROD') return 'prod.today';
+    return 'select';
+  },
+
+  allowed(page) {
+    const def = PAGES[page];
+    return def && (!def.roles || def.roles.some(has));
+  },
+
+  teamOf(page) {
+    if (page.startsWith('sns.')) return 'SNS';
+    if (page.startsWith('prod.')) return 'PROD';
+    return null;
+  },
+
+  go(page, params, opt) {
+    opt = opt || {};
+    if (!PAGES[page] || !this.allowed(page)) page = 'select';
+    this.page = page;
+    this.params = params || {};
+    const t = this.teamOf(page);
+    if (t && t !== this.team) {
+      this.team = t;
+      if (t !== BOOT.lastTeam) { BOOT.lastTeam = t; Store.local('mmwb_lastTeam', t); }
+    }
+    if (!opt.noPush) {
+      try { Hist.put(!!opt.replace, { page, params: this.params }); } catch (e) {}
+    }
+    this.renderShell();
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    document.body.classList.remove('tv');
+    const main = $('#main');
+    main.innerHTML = '';
+    const bar = document.createElement('div');
+    bar.id = 'ceoBar'; bar.className = 'ceo-bar hide';
+    main.appendChild(bar);
+    Inbox.drawBar(bar);
+    const host = document.createElement('div');
+    main.appendChild(host);
+    window.scrollTo(0, 0);
+    try { PAGES[page].render(host, this.params); } catch (e) { fail(e); }
+  },
+
+  switchTeam(t) {
+    this.go(t === 'SNS' ? 'sns.today' : 'prod.today');
+  },
+
+  renderShell() {
+    const me = BOOT.me;
+    const team = this.team;
+    $('#topbar').innerHTML = `
+      <div class="logo" data-go="${has('ceo') ? 'ceo' : 'select'}">
+        <span class="logo-mark">MM</span><span>업무보드 <small>MONSTER MEDIA</small></span>
+      </div>
+      <div class="seg" role="tablist">
+        <button class="${team === 'SNS' ? 'on' : ''}" data-team="SNS">SNS팀</button>
+        <button class="${team === 'PROD' ? 'on' : ''}" data-team="PROD">제작팀</button>
+      </div>
+      <div class="grow"></div>
+      <button class="icon-btn" id="bellBtn" aria-label="받은 코멘트">${icon('bell')}<span class="badge ${BOOT.inbox && BOOT.inbox.count ? '' : 'hide'}" id="bellBadge">${(BOOT.inbox && BOOT.inbox.count) || ''}</span></button>
+      ${has('admin') ? `<button class="icon-btn" data-go="admin.staff" aria-label="관리">${icon('gear')}${BOOT.pending ? `<span class="badge">${BOOT.pending}</span>` : ''}</button>` : ''}
+      <button class="me" id="meBtn" style="border:0;background:transparent;cursor:pointer">${avatar(me, 'sm')}<span class="name">${esc(me.name)}</span>${roleTags(me.roles.filter(r => r !== 'staff'))}</button>`;
+
+    const items = team ? NAV[team] : [];
+    const navItem = it => {
+      const b = it.badge ? it.badge() : 0;
+      return `<button class="nav-item ${this.page === it.page ? 'on' : ''}" data-go="${it.page}">${icon(it.icon)}<span>${esc(it.label)}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`;
+    };
+    let side = '';
+    if (has('ceo')) side += `<div class="nav-group"><button class="nav-item ${this.page === 'ceo' ? 'on' : ''}" data-go="ceo">${icon('crown')}<span>대표 홈</span></button></div>`;
+    if (team) side += `<div class="nav-group"><div class="nav-title">${esc(BOOT.teams[team])}</div>${items.map(navItem).join('')}</div>`;
+    side += `<div class="nav-group"><div class="nav-title">공통</div>
+      <button class="nav-item ${this.page === 'select' ? 'on' : ''}" data-go="select">${icon('users')}<span>팀 선택</span></button>
+      <button class="nav-item ${this.page === 'clients' ? 'on' : ''}" data-go="clients">${icon('building')}<span>업체</span></button></div>`;
+    if (has('admin')) side += `<div class="nav-group"><div class="nav-title">관리</div>${ADMIN_NAV.map(navItem).join('')}</div>`;
+    $('#side').innerHTML = side;
+
+    const mob = (team ? items : []).slice(0, 5);
+    $('#bottomNav').innerHTML = mob.map(it =>
+      `<button class="${this.page === it.page ? 'on' : ''}" data-go="${it.page}">${icon(it.icon, 20)}<span>${esc(it.label.replace('오늘 한눈에', '오늘'))}</span></button>`).join('');
+
+    $$('[data-go]').forEach(b => b.onclick = () => this.go(b.dataset.go));
+    $$('[data-team]').forEach(b => b.onclick = () => this.switchTeam(b.dataset.team));
+    $('#bellBtn').onclick = () => Inbox.open();
+    $('#meBtn').onclick = () => myMenu();
+  },
+
+  setPending(n) {
+    BOOT.pending = n;
+    this.renderShell();
+  }
+};
+
+function pageHead(title, desc, actions) {
+  return `<div class="page-head"><div><h1>${esc(title)}</h1></div>
+    <div class="row wrap">${actions || ''}</div></div>`;
+}
+</script>
+
+  <script>
+/* ===== 로그인 · 가입 신청 · 내 메뉴 ===== */
+const Login = {
+  active: false,
+  users: null,
+
+  async show(msg) {
+    this.active = true;
+    BOOT.me = null;
+    document.body.classList.add('logged-out');
+    const el = $('#login');
+    el.classList.remove('hide');
+    el.innerHTML = `<div class="login-box card">${this.brand()}<div style="padding:8px 0">${skeleton(4)}</div></div>`;
+    try {
+      const r = await call('auth.list');
+      this.users = r.users;
+      this.drawList(msg);
+    } catch (e) {
+      el.innerHTML = `<div class="login-box card">${this.brand()}<p class="sub">불러오지 못했습니다: ${esc(e.message)}</p>
+        <button class="btn" onclick="location.reload()">다시 시도</button></div>`;
+    }
+  },
+
+  hide() {
+    this.active = false;
+    document.body.classList.remove('logged-out');
+    $('#login').classList.add('hide');
+    $('#login').innerHTML = '';
+  },
+
+  brand() {
+    return `<div class="row" style="margin-bottom:20px"><span class="logo-mark">MM</span><b style="font-size:16px">몬스터미디어 업무보드</b></div>`;
+  },
+
+  drawList(msg) {
+    const el = $('#login');
+    const group = (title, list) => list.length ? `<div class="login-group"><div class="nav-title">${esc(title)}</div>
+      <div class="name-grid">${list.map(u => `<button class="name-btn" data-uid="${esc(u.id)}">${avatar(u)}<span>${esc(u.name)}</span></button>`).join('')}</div></div>` : '';
+    const U = this.users;
+    el.innerHTML = `<div class="login-box card">${this.brand()}
+      <h1>누구세요? 👋</h1>
+      <p class="sub" style="margin:6px 0 18px">이름을 누르고 PIN을 입력하세요.</p>
+      ${msg ? `<p class="pill warn" style="margin-bottom:14px">${esc(msg)}</p>` : ''}
+      ${group('SNS팀', U.filter(u => u.team === 'SNS'))}
+      ${group('제작팀', U.filter(u => u.team === 'PROD'))}
+      ${group('대표·관리', U.filter(u => u.team !== 'SNS' && u.team !== 'PROD'))}
+      ${U.length ? '' : '<p class="sub">등록된 사람이 없습니다.</p>'}
+      <div class="login-foot">처음이신가요? <a href="#" id="toSignup">가입 신청</a></div>
+    </div>`;
+    $$('[data-uid]', el).forEach(b => b.onclick = () => this.drawPin(U.find(u => u.id === b.dataset.uid)));
+    $('#toSignup', el).onclick = e => { e.preventDefault(); this.drawSignup(); };
+  },
+
+  drawPin(u) {
+    const el = $('#login');
+    el.innerHTML = `<div class="login-box card">${this.brand()}
+      <button class="btn sm" id="back" style="margin-bottom:16px">← 다른 사람</button>
+      <div class="row" style="gap:12px;margin-bottom:18px">${avatar(u, 'lg')}<div><h2>${esc(u.name)}</h2>
+        <span class="sub">${u.setPin ? '처음 로그인입니다. 사용할 PIN을 정해주세요.' : 'PIN을 입력하세요'}</span></div></div>
+      <form id="pinForm">
+        ${u.setPin
+          ? `<div class="field"><label>새 PIN (숫자 4~8자리)</label><input class="input pin" name="p1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" required></div>
+             <div class="field"><label>PIN 확인</label><input class="input pin" name="p2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" required></div>`
+          : `<div class="field"><input class="input pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="••••" required></div>`}
+        <label class="check" style="margin-bottom:16px"><input type="checkbox" name="remember" checked> 이 기기에서 로그인 유지 (30일)</label>
+        <button class="btn primary" style="width:100%;height:46px" id="go">로그인</button>
+        <p class="msg-err" id="err"></p>
+      </form></div>`;
+    $('#back', el).onclick = () => this.drawList();
+    const f = $('#pinForm', el);
+    $('input', f).focus();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const err = $('#err', el), go = $('#go', el);
+      let payload = { uid: u.id, page: BOOT.page };
+      if (u.setPin) {
+        if (f.p1.value !== f.p2.value) { err.textContent = 'PIN이 서로 다릅니다.'; return; }
+        payload.newPin = f.p1.value;
+      } else payload.pin = f.pin.value;
+      go.disabled = true; err.textContent = '';
+      try {
+        const r = await call('auth.login', payload);
+        Store.setToken(r.token, f.remember.checked);
+        App.enter(r.boot);
+        toast(`${r.boot.me.name}님, 안녕하세요!`);
+      } catch (ex) {
+        err.textContent = ex.message;
+        go.disabled = false;
+        const inp = $('input.pin', f); inp.value = ''; inp.focus();
+      }
+    };
+  },
+
+  drawSignup() {
+    const el = $('#login');
+    el.innerHTML = `<div class="login-box card">${this.brand()}
+      <button class="btn sm" id="back" style="margin-bottom:16px">← 로그인</button>
+      <h1>가입 신청</h1>
+      <p class="sub" style="margin:6px 0 18px">관리자가 승인하면 이름을 눌러 로그인할 수 있어요.</p>
+      <form id="suForm">
+        <div class="field"><label>이름 (로그인 화면에 보이는 이름)</label><input class="input" name="name" maxlength="20" required placeholder="실명"></div>
+        <div class="field"><label>팀</label><div class="team-pick">
+          <label><input type="radio" name="team" value="SNS" required><span>SNS팀</span></label>
+          <label><input type="radio" name="team" value="PROD"><span>제작팀</span></label></div></div>
+        <div class="row" style="gap:10px">
+          <div class="field grow"><label>PIN (숫자 4~8자리)</label><input class="input" name="p1" type="password" inputmode="numeric" maxlength="8" required autocomplete="new-password"></div>
+          <div class="field grow"><label>PIN 확인</label><input class="input" name="p2" type="password" inputmode="numeric" maxlength="8" required autocomplete="new-password"></div>
+        </div>
+        <button class="btn primary" style="width:100%;height:46px" id="go">신청하기</button>
+        <p class="msg-err" id="err"></p>
+      </form></div>`;
+    $('#back', el).onclick = () => this.drawList();
+    const f = $('#suForm', el);
+    f.name.focus();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const err = $('#err', el), go = $('#go', el);
+      if (f.p1.value !== f.p2.value) { err.textContent = 'PIN이 서로 다릅니다.'; return; }
+      const team = ($('input[name=team]:checked', f) || {}).value;
+      go.disabled = true; err.textContent = '';
+      try {
+        const r = await call('auth.signup', { name: f.name.value, team, pin: f.p1.value });
+        el.innerHTML = `<div class="login-box card" style="text-align:center">${this.brand()}
+          <div style="font-size:44px">📨</div>
+          <h2 style="margin:8px 0">${r.duplicate ? '이미 신청하셨어요' : '신청이 접수됐어요!'}</h2>
+          <p class="sub">관리자가 승인하면 로그인 화면에 이름이 나타나요.<br>정한 PIN은 꼭 기억해주세요.</p>
+          <button class="btn" id="back2" style="margin-top:12px">로그인 화면으로</button></div>`;
+        $('#back2', el).onclick = () => this.show();
+      } catch (ex) { err.textContent = ex.message; go.disabled = false; }
+    };
+  }
+};
+
+/** 상단 내 이름 → PIN 변경 · 로그아웃 */
+function myMenu() {
+  const me = BOOT.me;
+  openModal({
+    title: '내 계정',
+    okText: 'PIN 변경',
+    body: `<div class="row" style="gap:12px;margin-bottom:18px">${avatar(me, 'lg')}<div><h2>${esc(me.name)}</h2>
+        <span class="sub">${esc(BOOT.teams[me.team] || '')} ${roleTags(me.roles)}</span></div></div>
+      <div class="field"><label>현재 PIN</label><input class="input" name="oldPin" type="password" inputmode="numeric" maxlength="8"></div>
+      <div class="row" style="gap:10px">
+        <div class="field grow"><label>새 PIN</label><input class="input" name="p1" type="password" inputmode="numeric" maxlength="8"></div>
+        <div class="field grow"><label>새 PIN 확인</label><input class="input" name="p2" type="password" inputmode="numeric" maxlength="8"></div></div>
+      <button type="button" class="btn danger" id="logoutBtn" style="width:100%;margin-top:6px">로그아웃</button>`,
+    onOpen(f) {
+      $('#logoutBtn', f).onclick = async () => {
+        const t = Store.token();
+        Store.clear();
+        $('#modal').close();
+        call('auth.logout', { token: t }).catch(() => {});
+        Login.show();
+      };
+    },
+    async onOk(f) {
+      if (!f.oldPin.value || !f.p1.value) throw new Error('PIN을 입력하세요.');
+      if (f.p1.value !== f.p2.value) throw new Error('새 PIN이 서로 다릅니다.');
+      await call('auth.changePin', { oldPin: f.oldPin.value, newPin: f.p1.value });
+      toast('PIN을 바꿨습니다.');
+    }
+  });
+}
+</script>
+
+  <script>
+/* ===== 날짜 ===== */
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const D = {
+  parse(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); },
+  fmt(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; },
+  add(s, n) { const dt = D.parse(s); dt.setDate(dt.getDate() + n); return D.fmt(dt); },
+  dow(s) { return D.parse(s).getDay(); },
+  monday(s) { const k = D.dow(s); return D.add(s, k === 0 ? -6 : 1 - k); },
+  label(s) { const dt = D.parse(s); return `${dt.getMonth() + 1}/${dt.getDate()} (${DOW[dt.getDay()]})`; },
+  long(s) { const dt = D.parse(s); return `${dt.getFullYear()}년 ${dt.getMonth() + 1}월 ${dt.getDate()}일 ${DOW[dt.getDay()]}요일`; },
+  isBiz(s) { const k = D.dow(s); return k !== 0 && k !== 6 && (BOOT.settings.holidays || []).indexOf(s) < 0; },
+  prevBiz(s) { let x = D.add(s, -1); for (let i = 0; i < 30 && !D.isBiz(x); i++) x = D.add(x, -1); return x; },
+  nextBiz(s) { let x = D.add(s, 1); for (let i = 0; i < 30 && !D.isBiz(x); i++) x = D.add(x, 1); return x; }
+};
+
+/* ===== 업무 유형 ===== */
+const Types = {
+  list(team) { return (BOOT.settings.types[team] || []); },
+  get(team, name) { return this.list(team).find(t => t.name === name) || { name, short: String(name || '?').slice(0, 1), color: '#8A94A6' }; },
+  badge(team, name) {
+    const t = this.get(team, name);
+    return `<span class="tbadge" style="--c:${esc(t.color)}" title="${esc(t.name)}">${esc(t.short)}</span>`;
+  },
+  /** "블", "[블]", "블로그", "인스타" → 유형 */
+  match(team, token) {
+    const k = String(token || '').replace(/[\[\]]/g, '').trim();
+    if (!k) return null;
+    const L = this.list(team);
+    return L.find(t => t.short === k) || L.find(t => t.name === k) || L.find(t => t.name.startsWith(k)) || null;
+  }
+};
+
+function canWrite(ownerId) {
+  return has('admin') || (has('staff') && String(ownerId) === String(BOOT.me.id));
+}
+
+function staffOf(team) {
+  return BOOT.staff.filter(s => s.team === team && s.roles.indexOf('staff') >= 0);
+}
+
+function clientsFor(team) {
+  return (BOOT.clients || []).filter(c => c.team === team || c.team === '공통').map(c => c.name);
+}
+
+/* ===== 빠른 입력: "블 르봄 / 메모" ===== */
+const QuickInput = {
+  parse(team, text) {
+    let t = String(text || '').trim();
+    let memo = '';
+    const slash = t.indexOf('/');
+    if (slash >= 0) { memo = t.slice(slash + 1).trim(); t = t.slice(0, slash).trim(); }
+    let type = null, rest = t;
+    const br = t.match(/^\[([^\]]+)\]\s*(.*)$/);
+    if (br) { type = Types.match(team, br[1]); rest = br[2]; }
+    else {
+      const sp = t.indexOf(' ');
+      const first = sp >= 0 ? t.slice(0, sp) : t;
+      const m = Types.match(team, first);
+      if (m) { type = m; rest = sp >= 0 ? t.slice(sp + 1) : ''; }
+    }
+    return { type, query: rest.trim(), memo };
+  },
+
+  candidates(team, query) {
+    const q = query.replace(/\s+/g, '').toLowerCase();
+    if (!q) return [];
+    const toks = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const scored = [];
+    clientsFor(team).forEach(name => {
+      const n = name.replace(/\s+/g, '').toLowerCase();
+      let s = -1;
+      if (n === q) s = 0; else if (n.startsWith(q)) s = 1; else if (n.indexOf(q) >= 0) s = 2;
+      else if (toks.length > 1 && toks.every(t => n.indexOf(t) >= 0)) s = 3;
+      if (s >= 0) scored.push([s, name.length, name]);
+    });
+    scored.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return scored.slice(0, 6).map(x => x[2]);
+  },
+
+  /** input에 자동완성 연결. onSubmit({type, client, memo, newClient}) → Promise */
+  attach(input, team, onSubmit) {
+    const wrap = document.createElement('div');
+    wrap.className = 'qi-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const dd = document.createElement('div');
+    dd.className = 'qi-dd hide';
+    wrap.appendChild(dd);
+    let opts = [], sel = 0, busy = false;
+
+    const render = () => {
+      const p = this.parse(team, input.value);
+      opts = [];
+      if (!input.value.trim()) { dd.classList.add('hide'); return; }
+      if (!p.type) {
+        dd.innerHTML = `<div class="qi-hint">유형 약어로 시작하세요: ${Types.list(team).map(t => `<b>${esc(t.short)}</b>`).join(' ')}</div>`;
+        dd.classList.remove('hide');
+        return;
+      }
+      this.candidates(team, p.query).forEach(c => opts.push({ type: p.type, client: c, memo: p.memo, newClient: false }));
+      if (p.query && !opts.some(o => o.client === p.query)) opts.push({ type: p.type, client: p.query, memo: p.memo, newClient: true });
+      if (!opts.length) { dd.innerHTML = `<div class="qi-hint">${Types.badge(team, p.type.name)} 업체 이름을 입력하세요</div>`; dd.classList.remove('hide'); return; }
+      sel = Math.min(sel, opts.length - 1);
+      dd.innerHTML = opts.map((o, i) => `<div class="qi-opt ${i === sel ? 'on' : ''}" data-i="${i}">${Types.badge(team, o.type.name)}
+        <span>${o.newClient ? `＋ 새 업체 <b>${esc(o.client)}</b>` : esc(o.client)}</span>${o.memo ? `<span class="muted"> · ${esc(o.memo)}</span>` : ''}</div>`).join('') +
+        `<div class="qi-hint">↑↓ 선택 · Enter 추가 · <b>/</b> 뒤는 메모</div>`;
+      dd.classList.remove('hide');
+      $$('.qi-opt', dd).forEach(el => el.onmousedown = e => { e.preventDefault(); sel = +el.dataset.i; submit(); });
+    };
+    const submit = async () => {
+      if (busy) return;
+      const o = opts[sel];
+      if (!o) { render(); return; }
+      busy = true; input.disabled = true;
+      try {
+        await onSubmit({ type: o.type.name, client: o.client, memo: o.memo, newClient: o.newClient });
+        if (o.newClient && BOOT.clients) BOOT.clients.push({ name: o.client, team });
+        input.value = ''; sel = 0; dd.classList.add('hide');
+      } catch (e) { fail(e); }
+      busy = false; input.disabled = false; input.focus();
+    };
+    input.addEventListener('input', () => { sel = 0; render(); });
+    input.addEventListener('focus', render);
+    input.addEventListener('blur', () => setTimeout(() => dd.classList.add('hide'), 150));
+    input.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, opts.length - 1); render(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); render(); }
+      else if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      else if (e.key === 'Escape') { dd.classList.add('hide'); }
+    });
+  }
+};
+
+/** 완료 체크 후 결과물 링크 입력 (건너뛰기 가능) */
+function askLink(task) {
+  return new Promise(resolve => {
+    openModal({
+      title: '결과물 링크',
+      okText: '저장',
+      body: `<p class="sub" style="margin:0 0 12px">${esc(task.client)} · 발행한 글·게시물 주소를 붙여넣으세요. 없으면 취소를 누르세요.</p>
+        <input class="input" name="link" placeholder="https://" value="${esc(task.link || '')}">`,
+      async onOk(f) { resolve(f.link.value.trim()); },
+      onOpen() { $('#modal').addEventListener('close', () => resolve(null), { once: true }); }
+    });
+  });
+}
+
+/* ===== 코멘트 스레드 ===== */
+const Thread = {
+  /** opt: { team, kind, targetId, title, sub, onChange } */
+  async open(opt) {
+    const dlg = $('#modal');
+    dlg.innerHTML = `<div class="modal-head"><div><h2>${esc(opt.title)}</h2>${opt.sub ? `<div class="sub" style="font-size:13px">${esc(opt.sub)}</div>` : ''}</div>
+      <span class="grow"></span>${opt.headBtns || ''}<button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
+      <div class="modal-body">${opt.top || ''}<div class="thread" id="thr">${skeleton(3)}</div>
+      <div class="thread-reply hide" id="replyTo"></div>
+      <div class="row" style="align-items:flex-end;margin-top:12px"><textarea class="input grow" id="thrText" rows="2" placeholder="${has('ceo') ? '대표 피드백을 남겨주세요' : '코멘트를 남겨주세요'}" style="min-height:44px"></textarea>
+      <button class="btn primary" id="thrSend">보내기</button></div></div>`;
+    $$('[data-close]', dlg).forEach(b => b.onclick = () => dlg.close());
+    dlg.showModal();
+    if (opt.onTop) opt.onTop(dlg);
+    let parentId = '';
+    const draw = list => {
+      const box = $('#thr', dlg);
+      if (!list.length) { box.innerHTML = `<div class="empty" style="padding:24px">아직 코멘트가 없어요.</div>`; return; }
+      box.innerHTML = list.map(c => {
+        const mine = c.authorId === BOOT.me.id;
+        const canConfirm = c.to === BOOT.me.id && !c.confirmedAt;
+        return `<div class="cmt ${c.ceo ? 'ceo' : ''} ${c.parentId ? 'reply' : ''}">
+          <div class="cmt-head">${c.ceo ? `<span class="ceo-tag">${icon('crown', 12)} 대표 피드백</span>` : ''}<b>${esc(c.author)}</b>
+            <span class="muted">${esc(c.at.slice(5, 16))}</span>
+            ${c.confirmedAt ? `<span class="pill ok" style="font-size:11px">✓ 확인</span>` : (c.to ? `<span class="pill" style="font-size:11px">미확인</span>` : '')}</div>
+          <div class="cmt-text">${esc(c.text).replace(/\n/g, '<br>')}</div>
+          <div class="cmt-act">
+            ${canConfirm ? `<button class="btn sm primary" data-ok="${esc(c.id)}">확인</button>` : ''}
+            ${!mine ? `<button class="btn sm" data-re="${esc(c.id)}" data-name="${esc(c.author)}">답글</button>` : ''}
+            ${mine || has('admin') ? `<button class="btn sm" data-del="${esc(c.id)}">삭제</button>` : ''}
+          </div></div>`;
+      }).join('');
+      $$('[data-ok]', box).forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try { Inbox.set(await call('comments.confirm', { id: b.dataset.ok })); load(); } catch (e) { fail(e); }
+      });
+      $$('[data-re]', box).forEach(b => b.onclick = () => {
+        parentId = b.dataset.re;
+        const r = $('#replyTo', dlg);
+        r.innerHTML = `${esc(b.dataset.name)}님에게 답글 <button class="btn sm" id="noRe">취소</button>`;
+        r.classList.remove('hide');
+        $('#noRe', dlg).onclick = () => { parentId = ''; r.classList.add('hide'); };
+        $('#thrText', dlg).focus();
+      });
+      $$('[data-del]', box).forEach(b => b.onclick = async () => {
+        if (!confirm('이 코멘트를 삭제할까요?')) return;
+        try { await call('comments.delete', { id: b.dataset.del }); load(); } catch (e) { fail(e); }
+      });
+      box.scrollTop = box.scrollHeight;
+    };
+    const load = async () => {
+      try {
+        const r = await call('comments.thread', { kind: opt.kind, targetId: opt.targetId });
+        draw(r.comments);
+        if (opt.onChange) opt.onChange(r.comments);
+      } catch (e) { fail(e); }
+    };
+    const send = async () => {
+      const ta = $('#thrText', dlg);
+      const text = ta.value.trim();
+      if (!text) return;
+      const btn = $('#thrSend', dlg);
+      btn.disabled = true;
+      try {
+        await call('comments.add', { team: opt.team, kind: opt.kind, targetId: opt.targetId, text, parentId });
+        ta.value = ''; parentId = ''; $('#replyTo', dlg).classList.add('hide');
+        await load();
+        Inbox.refresh();
+      } catch (e) { fail(e); }
+      btn.disabled = false;
+    };
+    $('#thrSend', dlg).onclick = send;
+    $('#thrText', dlg).addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
+    load();
+  }
+};
+
+/** 코멘트 개수 배지 */
+function cmtBadge(list, extraCls) {
+  if (!list || !list.length) return '';
+  const ceo = list.some(c => c.ceo);
+  const unconf = list.some(c => c.to === BOOT.me.id && !c.confirmedAt);
+  return `<span class="cbadge ${ceo ? 'ceo' : ''} ${unconf ? 'new' : ''} ${extraCls || ''}" title="코멘트">${icon(ceo ? 'crown' : 'chat', 12)}${list.length}</span>`;
+}
+
+/* ===== 알림함 (받은 미확인 코멘트) ===== */
+const Inbox = {
+  set(data) {
+    BOOT.inbox = data;
+    const b = $('#bellBadge');
+    if (b) { b.textContent = data.count; b.classList.toggle('hide', !data.count); }
+    const bar = $('#ceoBar');
+    if (bar) this.drawBar(bar);
+  },
+  async refresh() {
+    try { this.set(await call('comments.inbox')); } catch (e) { /* 무시 */ }
+  },
+  drawBar(bar) {
+    const n = (BOOT.inbox && BOOT.inbox.ceoCount) || 0;
+    bar.classList.toggle('hide', !n);
+    bar.innerHTML = n ? `${icon('crown', 16)}<span>확인하지 않은 <b>대표 피드백 ${n}건</b>이 있어요</span><button class="btn sm" id="ceoBarBtn">보기</button>` : '';
+    if (n) $('#ceoBarBtn', bar).onclick = () => this.open();
+  },
+  open() {
+    const data = BOOT.inbox || { items: [] };
+    const dlg = $('#modal');
+    dlg.innerHTML = `<div class="modal-head"><h2>받은 코멘트</h2>
+      <button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
+      <div class="modal-body">${data.items.length ? data.items.map(c => `<div class="cmt ${c.ceo ? 'ceo' : ''}">
+        <div class="cmt-head">${c.ceo ? `<span class="ceo-tag">${icon('crown', 12)} 대표 피드백</span>` : ''}<b>${esc(c.author)}</b>
+          <span class="muted">${esc(c.at.slice(5, 16))}</span></div>
+        <div class="muted" style="font-size:12px;margin:2px 0 4px">${esc(c.where || '')}</div>
+        <div class="cmt-text">${esc(c.text).replace(/\n/g, '<br>')}</div>
+        <div class="cmt-act"><button class="btn sm primary" data-ok="${esc(c.id)}">확인</button>
+          ${c.date || c.kind === '프로젝트' ? `<button class="btn sm" data-goto="${esc(c.team)}|${esc(c.date || '')}|${esc(c.kind)}|${esc(c.ownerId || '')}">보러 가기</button>` : ''}</div></div>`).join('')
+        : '<div class="empty" style="padding:30px">확인하지 않은 코멘트가 없어요 🎉</div>'}</div>
+      ${data.items.length > 1 ? `<div class="modal-foot"><button class="btn" id="okAll">모두 확인</button></div>` : ''}`;
+    $$('[data-close]', dlg).forEach(b => b.onclick = () => dlg.close());
+    $$('[data-ok]', dlg).forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { this.set(await call('comments.confirm', { id: b.dataset.ok })); this.open(); } catch (e) { fail(e); }
+    });
+    $$('[data-goto]', dlg).forEach(b => b.onclick = () => {
+      const [team, date, kind, owner] = b.dataset.goto.split('|');
+      dlg.close();
+      if (team === 'SNS') App.go(kind === '주' ? 'sns.week' : 'sns.today', kind === '주' ? { week: date } : { date });
+      else if (kind === '프로젝트') App.go('prod.projects', {});
+      else if (kind === '주') App.go('prod.calendar', { owner, month: D.add(date, 6).slice(0, 7) });
+      else App.go('prod.today', { date });
+    });
+    const all = $('#okAll', dlg);
+    if (all) all.onclick = async () => {
+      all.disabled = true;
+      try { this.set(await call('comments.confirmAll')); this.open(); } catch (e) { fail(e); }
+    };
+    if (!dlg.open) dlg.showModal();
+  }
+};
+
+/** 진행률 링 */
+function ring(done, total, size) {
+  const s = size || 44, r = s / 2 - 4, c = 2 * Math.PI * r;
+  const p = total ? done / total : 0;
+  const col = !total ? '#D5DAE1' : p >= 1 ? 'var(--ok)' : p >= .5 ? 'var(--primary)' : 'var(--warn)';
+  return `<svg class="ring" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-label="${done}/${total}">
+    <circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="#EEF0F3" stroke-width="4"/>
+    <circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}" transform="rotate(-90 ${s / 2} ${s / 2})"/>
+    <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" font-size="${s > 50 ? 13 : 11}" font-weight="700" fill="#1A1D23">${done}/${total}</text></svg>`;
+}
+</script>
+
+  <script>
+/* ===== SNS 공용 ===== */
+const Sns = {
+  /** 표시할 담당자: 활성 SNS 직원 + (기간 내 업무가 있는) 그 외 담당자 */
+  people(tasks) {
+    const list = staffOf('SNS').slice();
+    const seen = new Set(list.map(s => s.id));
+    tasks.forEach(t => {
+      if (!seen.has(t.ownerId)) { seen.add(t.ownerId); list.push({ id: t.ownerId, name: t.owner, color: '#9AA1AD', inactive: true }); }
+    });
+    // 본인을 맨 앞으로
+    list.sort((a, b) => (b.id === BOOT.me.id) - (a.id === BOOT.me.id));
+    return list;
+  },
+
+  cmtsFor(comments, kind, targetId) {
+    return comments.filter(c => c.kind === kind && c.targetId === targetId);
+  },
+
+  /** 업무 한 줄 */
+  taskRow(t, comments, opt) {
+    const w = canWrite(t.ownerId);
+    const cm = this.cmtsFor(comments, '업무', t.id);
+    return `<div class="task ${t.done ? 'done' : ''}" data-id="${esc(t.id)}" ${opt && opt.drag && w ? 'draggable="true"' : ''}>
+      ${w ? `<input type="checkbox" class="tchk" data-chk="${esc(t.id)}" ${t.done ? 'checked' : ''} aria-label="완료">`
+          : `<span class="tdot ${t.done ? 'on' : ''}" title="${t.done ? '완료' : '미완료'}"></span>`}
+      ${Types.badge('SNS', t.type)}
+      <span class="tname" data-open="${esc(t.id)}" title="${esc(t.memo || t.client)}">${esc(t.client)}${t.memo ? `<small class="muted"> · ${esc(t.memo)}</small>` : ''}</span>
+      ${t.link ? `<a class="tlink" href="${esc(t.link)}" target="_blank" rel="noopener" title="결과물 열기">${icon('link', 14)}</a>`
+               : (t.done ? `<span class="nolink" title="결과물 링크 없음" data-addlink="${esc(t.id)}"></span>` : '')}
+      ${cmtBadge(cm)}
+    </div>`;
+  },
+
+  /** 체크·열기·링크 이벤트 연결. ctx: { tasks, comments, redraw } */
+  bind(root, ctx) {
+    $$('[data-chk]', root).forEach(cb => cb.onchange = () => this.toggle(ctx, cb.dataset.chk, cb.checked));
+    $$('[data-open]', root).forEach(el => el.onclick = () => this.open(ctx, el.dataset.open));
+    $$('[data-addlink]', root).forEach(el => el.onclick = () => this.setLink(ctx, el.dataset.addlink));
+    $$('.cbadge', root).forEach(el => {
+      const row = el.closest('[data-id]');
+      if (row) el.onclick = () => this.thread(ctx, row.dataset.id);
+    });
+  },
+
+  async toggle(ctx, id, done) {
+    const t = ctx.tasks.find(x => x.id === id);
+    if (!t) return;
+    const prev = t.done;
+    t.done = done;
+    ctx.redraw();
+    try {
+      Object.assign(t, await call('sns.update', { id, patch: { done } }));
+      if (done && !t.link) await this.setLink(ctx, id);
+    } catch (e) { t.done = prev; ctx.redraw(); fail(e); }
+  },
+
+  async setLink(ctx, id) {
+    const t = ctx.tasks.find(x => x.id === id);
+    if (!t || !canWrite(t.ownerId)) return;
+    const link = await askLink(t);
+    if (link === null || link === undefined) return;
+    try {
+      Object.assign(t, await call('sns.update', { id, patch: { link } }));
+      ctx.redraw();
+      if (link) toast('링크를 저장했습니다.');
+    } catch (e) { fail(e); }
+  },
+
+  open(ctx, id) {
+    const t = ctx.tasks.find(x => x.id === id);
+    if (!t) return;
+    if (canWrite(t.ownerId)) this.edit(ctx, t);
+    else this.thread(ctx, id);
+  },
+
+  thread(ctx, id) {
+    const t = ctx.tasks.find(x => x.id === id);
+    if (!t) return;
+    Thread.open({
+      team: 'SNS', kind: '업무', targetId: id,
+      title: `${t.owner} · ${Types.get('SNS', t.type).name} ${t.client}`, sub: D.long(t.date),
+      onChange: list => { ctx.comments = ctx.comments.filter(c => !(c.kind === '업무' && c.targetId === id)).concat(list); ctx.redraw(); }
+    });
+  },
+
+  edit(ctx, t) {
+    const types = Types.list('SNS');
+    const cm = this.cmtsFor(ctx.comments, '업무', t.id);
+    openModal({
+      title: '업무 수정',
+      body: `
+        <div class="row" style="gap:10px">
+          <div class="field grow"><label>날짜</label><input class="input" type="date" name="date" value="${esc(t.date)}"></div>
+          <div class="field grow"><label>유형</label><select class="input" name="type">
+            ${types.map(x => `<option ${x.name === t.type ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+        </div>
+        <div class="field"><label>업체</label><input class="input" name="client" list="clientList" value="${esc(t.client)}">
+          <datalist id="clientList">${clientsFor('SNS').map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div class="field"><label>결과물 링크</label><input class="input" name="link" value="${esc(t.link)}" placeholder="https://"></div>
+        <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(t.memo)}"></div>
+        <label class="check"><input type="checkbox" name="done" ${t.done ? 'checked' : ''}> 완료</label>
+        <div class="row" style="margin-top:16px;justify-content:space-between">
+          <button type="button" class="btn sm danger" id="delTask">삭제</button>
+          <button type="button" class="btn sm" id="cmtTask">${icon('chat', 14)} 코멘트 ${cm.length || ''}</button>
+        </div>`,
+      onOpen: f => {
+        $('#delTask', f).onclick = async () => {
+          if (!confirm('이 업무를 삭제할까요?')) return;
+          try {
+            await call('sns.delete', { id: t.id });
+            ctx.tasks.splice(ctx.tasks.indexOf(t), 1);
+            $('#modal').close(); ctx.redraw(); toast('삭제했습니다.');
+          } catch (e) { fail(e); }
+        };
+        $('#cmtTask', f).onclick = () => { $('#modal').close(); this.thread(ctx, t.id); };
+      },
+      async onOk(f) {
+        const client = f.client.value.trim();
+        const newClient = client && clientsFor('SNS').indexOf(client) < 0;
+        Object.assign(t, await call('sns.update', { id: t.id, patch: {
+          date: f.date.value, type: f.type.value, client, newClient, link: f.link.value, memo: f.memo.value, done: f.done.checked
+        } }));
+        if (newClient) BOOT.clients.push({ name: client, team: 'SNS' });
+        ctx.redraw();
+        toast('저장했습니다.');
+      }
+    });
+  },
+
+  async add(ctx, ownerId, date, v) {
+    const t = await call('sns.add', Object.assign({ ownerId, date }, v));
+    ctx.tasks.push(t);
+    ctx.focus = ownerId + '|' + date;
+    ctx.redraw();
+    return t;
+  },
+
+  /** 날짜 이동 헤더 */
+  dateNav(label, extra) {
+    return `<div class="datenav"><button class="icon-btn" data-nav="-1" aria-label="이전">${icon('left')}</button>
+      <b>${esc(label)}</b><button class="icon-btn" data-nav="1" aria-label="다음">${icon('right')}</button>${extra || ''}</div>`;
+  }
+};
+
+/* ===== SNS > 오늘 한눈에 ===== */
+PAGES['sns.today'] = {
+  title: '오늘 한눈에',
+  render(el, params) {
+    const date = params.date || BOOT.today;
+    const ctx = { tasks: [], comments: [], redraw: () => draw() };
+    el.innerHTML = `<div class="page-head"><div><h1>SNS팀 오늘 한눈에</h1>
+        ${Sns.dateNav(D.long(date), date !== BOOT.today ? `<button class="btn sm" data-today>오늘</button>` : '')}</div>
+      <div class="row wrap"><input type="date" class="input" style="width:150px" id="pick" value="${esc(date)}">
+        <button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button>
+        <button class="btn" id="tv">${icon('tv', 16)} 모니터 모드</button></div></div>
+      <div id="sum"></div><div class="board" id="board">${[1, 2, 3].map(() => `<div class="card pad">${skeleton(5)}</div>`).join('')}</div>`;
+    $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.today', { date: b.dataset.nav === '1' ? D.nextBiz(date) : D.prevBiz(date) }));
+    const td = $('[data-today]', el); if (td) td.onclick = () => App.go('sns.today', {});
+    $('#pick', el).onchange = e => e.target.value && App.go('sns.today', { date: e.target.value });
+    $('#refresh', el).onclick = () => load();
+    $('#tv', el).onclick = () => {
+      document.body.classList.toggle('tv');
+      toast(document.body.classList.contains('tv') ? '모니터 모드: 5분마다 자동 새로고침해요. 다시 누르면 해제' : '모니터 모드를 껐습니다.');
+    };
+
+    const draw = () => {
+      const people = Sns.people(ctx.tasks);
+      const all = ctx.tasks;
+      const done = all.filter(t => t.done).length;
+      const noLink = all.filter(t => t.done && !t.link).length;
+      $('#sum', el).innerHTML = `<div class="sumbar card">
+        <div><span class="sub">팀 전체</span><b class="big">${done}<small>/${all.length}</small></b><span class="pill ${all.length && done === all.length ? 'ok' : ''}">${all.length ? Math.round(done / all.length * 100) : 0}%</span></div>
+        <div><span class="sub">미완료</span><b class="big">${all.length - done}</b></div>
+        <div><span class="sub">링크 없음</span><b class="big ${noLink ? 'warn' : ''}">${noLink}</b></div>
+        <div class="legend">${Types.list('SNS').map(t => `<span>${Types.badge('SNS', t.name)} ${esc(t.name)}</span>`).join('')}</div></div>`;
+      $('#board', el).innerHTML = people.length ? people.map(p => {
+        const mine = all.filter(t => t.ownerId === p.id);
+        const d = mine.filter(t => t.done).length;
+        const cardKey = `${p.id}|${date}`;
+        const cardCm = Sns.cmtsFor(ctx.comments, '담당자', cardKey);
+        const ceoLast = cardCm.filter(c => c.ceo).slice(-1)[0];
+        const w = canWrite(p.id) && !p.inactive;
+        return `<div class="pcard card" style="--c:${esc(p.color)}">
+          <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}${p.inactive ? ' <span class="pill">비활성</span>' : ''}</h3>
+            <span class="sub">${mine.length ? `미완료 ${mine.length - d}건` : '등록된 업무 없음'}</span></div>${ring(d, mine.length, 52)}</div>
+          ${ceoLast ? `<div class="ceo-note" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('crown', 14)}<span>${esc(ceoLast.text)}</span></div>` : ''}
+          <div class="tasks">${mine.map(t => Sns.taskRow(t, ctx.comments)).join('') || '<div class="muted" style="padding:10px 4px">아직 업무가 없어요</div>'}</div>
+          ${w ? `<input class="input qi" data-qi="${esc(p.id)}" placeholder="블 르봄 ↵  (유형 업체 / 메모)">` : ''}
+          <div class="pcard-foot">
+            <button class="btn sm" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('chat', 14)} ${has('ceo') ? '피드백' : '코멘트'} ${cardCm.length || ''}</button>
+            ${w && mine.some(t => !t.done) ? `<button class="btn sm" data-carry="${esc(p.id)}" title="미완료를 다음 영업일로">이월 →</button>` : ''}
+          </div></div>`;
+      }).join('') : `<div class="card empty" style="grid-column:1/-1"><div class="big">👥</div>SNS팀 직원이 아직 없어요.<br>관리 > 직원 관리에서 승인하거나 등록해주세요.</div>`;
+      const board = $('#board', el);
+      Sns.bind(board, ctx);
+      $$('[data-qi]', board).forEach(inp => QuickInput.attach(inp, 'SNS', v => Sns.add(ctx, inp.dataset.qi, date, v)));
+      if (ctx.focus) { const f = $(`[data-qi="${ctx.focus.split('|')[0]}"]`, board); ctx.focus = null; if (f) f.focus(); }
+      $$('[data-card]', board).forEach(b => b.onclick = () => Thread.open({
+        team: 'SNS', kind: '담당자', targetId: b.dataset.card, title: `${b.dataset.name} · ${D.label(date)}`, sub: '그날 업무 전체에 대한 코멘트',
+        onChange: list => { ctx.comments = ctx.comments.filter(c => !(c.kind === '담당자' && c.targetId === b.dataset.card)).concat(list); draw(); }
+      }));
+      $$('[data-carry]', board).forEach(b => b.onclick = async () => {
+        const n = ctx.tasks.filter(t => t.ownerId === b.dataset.carry && !t.done).length;
+        if (!confirm(`미완료 ${n}건을 ${D.label(D.nextBiz(date))}로 넘길까요?`)) return;
+        try { const r = await call('sns.carryOver', { ownerId: b.dataset.carry, date }); toast(`${r.moved}건을 ${D.label(r.to)}로 넘겼어요.`); load(); }
+        catch (e) { fail(e); }
+      });
+    };
+
+    const load = async () => {
+      try {
+        const r = await call('sns.view', { from: date, to: date });
+        ctx.tasks = r.tasks; ctx.comments = r.comments;
+        draw();
+      } catch (e) { fail(e); }
+    };
+    load();
+    App.timer = setInterval(() => { if (document.body.classList.contains('tv') || !document.hidden) load(); }, 5 * 60 * 1000);
+  }
+};
+
+/* ===== SNS > 주간 보드 ===== */
+PAGES['sns.week'] = {
+  title: '주간 보드',
+  render(el, params) {
+    const mon = D.monday(params.week || BOOT.today);
+    const days = [0, 1, 2, 3, 4].map(i => D.add(mon, i));
+    const fri = days[4];
+    const ctx = { tasks: [], comments: [], redraw: () => draw() };
+    const amStaff = has('staff') && BOOT.me.team === 'SNS';
+    el.innerHTML = `<div class="page-head"><div><h1>SNS팀 주간 보드</h1>
+        ${Sns.dateNav(`${D.label(mon)} ~ ${D.label(fri)}`, mon !== D.monday(BOOT.today) ? `<button class="btn sm" data-thisweek>이번 주</button>` : '')}</div>
+      <div class="row wrap">${amStaff ? `<button class="btn" id="copyWeek">지난주 불러오기</button>` : ''}
+        <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+      <div class="legend" style="margin-bottom:12px">${Types.list('SNS').map(t => `<span>${Types.badge('SNS', t.name)} ${esc(t.name)}</span>`).join('')}
+        <span class="muted">· 업무를 끌어서 다른 날로 옮길 수 있어요</span></div>
+      <div class="card week-wrap"><div class="week" id="week">${skeleton(6)}</div></div>`;
+    $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.week', { week: D.add(mon, b.dataset.nav === '1' ? 7 : -7) }));
+    const tw = $('[data-thisweek]', el); if (tw) tw.onclick = () => App.go('sns.week', {});
+    $('#refresh', el).onclick = () => load();
+    const cw = $('#copyWeek', el);
+    if (cw) cw.onclick = async () => {
+      if (!confirm('지난주 내 업무(업체·유형)를 이번 주 같은 요일에 복사할까요? 완료 체크와 링크는 비워집니다.')) return;
+      cw.disabled = true;
+      try { const r = await call('sns.copyLastWeek', { weekStart: mon }); toast(`${r.added}건을 불러왔어요.`); load(); }
+      catch (e) { fail(e); }
+      cw.disabled = false;
+    };
+
+    const draw = () => {
+      const people = Sns.people(ctx.tasks);
+      const head = `<div class="wk-h wk-name"></div>` + days.map(d => {
+        const dayTasks = ctx.tasks.filter(t => t.date === d);
+        const dn = dayTasks.filter(t => t.done).length;
+        return `<div class="wk-h ${d === BOOT.today ? 'today' : ''} ${D.isBiz(d) ? '' : 'off'}"><b>${esc(D.label(d))}</b><span class="sub">${dn}/${dayTasks.length} 완료</span></div>`;
+      }).join('') + `<div class="wk-h">${has('ceo') ? '대표 피드백' : '주간 코멘트'}</div>`;
+      const rows = people.map(p => {
+        const wKey = `${p.id}|W${mon}`;
+        const wc = Sns.cmtsFor(ctx.comments, '주', wKey);
+        const last = wc.slice(-2);
+        const w = canWrite(p.id) && !p.inactive;
+        return `<div class="wk-name"><div class="row">${avatar(p, 'sm')}<b>${esc(p.name)}</b></div>
+            <span class="sub">${ctx.tasks.filter(t => t.ownerId === p.id && t.done).length}/${ctx.tasks.filter(t => t.ownerId === p.id).length}</span></div>` +
+          days.map(d => {
+            const list = ctx.tasks.filter(t => t.ownerId === p.id && t.date === d);
+            return `<div class="wk-cell ${d === BOOT.today ? 'today' : ''}" data-drop="${esc(p.id)}|${esc(d)}">
+              ${list.map(t => Sns.taskRow(t, ctx.comments, { drag: true })).join('')}
+              ${w ? `<button class="wk-add" data-add="${esc(p.id)}|${esc(d)}" aria-label="업무 추가">${icon('plus', 14)}</button>` : ''}</div>`;
+          }).join('') +
+          `<div class="wk-cmt" data-week="${esc(wKey)}" data-name="${esc(p.name)}">
+            ${last.map(c => `<div class="wk-cmt-item ${c.ceo ? 'ceo' : ''}"><b>${esc(c.author)}</b> ${esc(c.text)}</div>`).join('') || '<span class="muted">눌러서 남기기</span>'}
+            ${wc.length > 2 ? `<span class="muted">+${wc.length - 2}개 더</span>` : ''}</div>`;
+      }).join('');
+      const week = $('#week', el);
+      week.innerHTML = head + rows;
+      Sns.bind(week, ctx);
+      $$('[data-week]', week).forEach(b => b.onclick = () => Thread.open({
+        team: 'SNS', kind: '주', targetId: b.dataset.week, title: `${b.dataset.name} · ${D.label(mon)} 주간`, sub: has('ceo') ? '대표 피드백·지시사항' : '주간 코멘트',
+        onChange: list => { ctx.comments = ctx.comments.filter(c => !(c.kind === '주' && c.targetId === b.dataset.week)).concat(list); draw(); }
+      }));
+      $$('[data-add]', week).forEach(b => b.onclick = () => {
+        const [owner, d] = b.dataset.add.split('|');
+        const inp = document.createElement('input');
+        inp.className = 'input qi sm';
+        inp.placeholder = '블 르봄 ↵';
+        b.replaceWith(inp);
+        QuickInput.attach(inp, 'SNS', v => Sns.add(ctx, owner, d, v));
+        inp.focus();
+        inp.addEventListener('blur', () => setTimeout(() => { if (!inp.value && document.activeElement !== inp) draw(); }, 200));
+      });
+      if (ctx.focus) { const b = $(`[data-add="${ctx.focus}"]`, week); ctx.focus = null; if (b) b.click(); }
+      // 끌어서 옮기기
+      $$('.task[draggable]', week).forEach(row => {
+        row.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', row.dataset.id); row.classList.add('dragging'); });
+        row.addEventListener('dragend', () => row.classList.remove('dragging'));
+      });
+      $$('[data-drop]', week).forEach(cell => {
+        cell.addEventListener('dragover', e => { e.preventDefault(); cell.classList.add('over'); });
+        cell.addEventListener('dragleave', () => cell.classList.remove('over'));
+        cell.addEventListener('drop', async e => {
+          e.preventDefault(); cell.classList.remove('over');
+          const id = e.dataTransfer.getData('text/plain');
+          const t = ctx.tasks.find(x => x.id === id);
+          const [owner, d] = cell.dataset.drop.split('|');
+          if (!t || (t.date === d && t.ownerId === owner)) return;
+          if (owner !== t.ownerId && !has('admin')) return toast('다른 사람에게는 옮길 수 없어요.', true);
+          const prev = { date: t.date, ownerId: t.ownerId };
+          t.date = d; t.ownerId = owner; draw();
+          try { Object.assign(t, await call('sns.update', { id, patch: { date: d, ownerId: owner } })); draw(); }
+          catch (err) { Object.assign(t, prev); draw(); fail(err); }
+        });
+      });
+    };
+
+    const load = async () => {
+      try {
+        const r = await call('sns.view', { from: mon, to: fri });
+        ctx.tasks = r.tasks; ctx.comments = r.comments;
+        draw();
+      } catch (e) { fail(e); }
+    };
+    load();
+  }
+};
+</script>
+
+  <script>
+/* ===== 제작 공용 ===== */
+const PROD_STAGES = ['기획', '제작', '검수', '완료'];
+
+const Prod = {
+  people(tasks) {
+    const list = staffOf('PROD').slice();
+    const seen = new Set(list.map(s => s.id));
+    (tasks || []).forEach(t => {
+      if (!seen.has(t.ownerId)) { seen.add(t.ownerId); list.push({ id: t.ownerId, name: t.owner, color: '#9AA1AD', inactive: true }); }
+    });
+    list.sort((a, b) => (b.id === BOOT.me.id) - (a.id === BOOT.me.id));
+    return list;
+  },
+
+  allClients() {
+    return Array.from(new Set((BOOT.clients || []).map(c => c.name)));
+  },
+
+  period(t) {
+    return t.start === t.end ? '' : `${D.parse(t.start).getMonth() + 1}/${D.parse(t.start).getDate()}~${D.parse(t.end).getMonth() + 1}/${D.parse(t.end).getDate()}`;
+  },
+
+  /** 할 일 한 줄: 체크박스 + 내용 (+ 코멘트 수). 내용을 누르면 코멘트 */
+  item(t, ctx) {
+    const w = canWrite(t.ownerId);
+    const done = t.status === '완료';
+    const cm = ctx.comments.filter(c => c.kind === '업무' && c.targetId === t.id);
+    return `<div class="titem ${done ? 'done' : ''}" data-id="${esc(t.id)}">
+      ${w ? `<input type="checkbox" class="tchk" data-pchk="${esc(t.id)}" ${done ? 'checked' : ''} aria-label="완료">` : `<span class="tdot ${done ? 'on' : ''}"></span>`}
+      <span class="ttext" data-pcmt="${esc(t.id)}" title="눌러서 수정·코멘트">${esc(t.text)}${t.start !== t.end && !t.weekly ? ` <small class="muted">${esc(this.period(t))}</small>` : ''}</span>
+      ${cmtBadge(cm)}
+    </div>`;
+  },
+
+  bind(root, ctx) {
+    $$('[data-pchk]', root).forEach(cb => cb.onchange = () => this.toggle(ctx, cb.dataset.pchk, cb.checked));
+    $$('[data-pcmt]', root).forEach(el => el.onclick = e => { e.stopPropagation(); this.thread(ctx, el.dataset.pcmt); });
+    $$('.titem .cbadge', root).forEach(el => el.onclick = e => { e.stopPropagation(); this.thread(ctx, el.closest('[data-id]').dataset.id); });
+  },
+
+  async toggle(ctx, id, done) {
+    const t = ctx.tasks.find(x => x.id === id);
+    if (!t) return;
+    const prev = t.status;
+    t.status = done ? '완료' : '예정';
+    ctx.redraw();
+    try { Object.assign(t, await call('prod.update', { id, patch: { status: t.status } })); }
+    catch (e) { t.status = prev; ctx.redraw(); fail(e); }
+  },
+
+  /** 할 일 창: 제목 옆 수정·삭제 아이콘 + 코멘트 */
+  thread(ctx, id) {
+    const t = ctx.tasks.find(x => x.id === id);
+    if (!t) return;
+    const w = canWrite(t.ownerId);
+    Thread.open({
+      team: 'PROD', kind: '업무', targetId: id, title: t.text,
+      sub: t.weekly ? `${t.owner} · ${D.label(t.start)} 주 할 일` : `${t.owner} · ${D.long(t.start)}`,
+      headBtns: w ? `<button type="button" class="icon-btn" id="teEdit" title="수정" aria-label="수정">${icon('edit', 17)}</button>
+        <button type="button" class="icon-btn danger" id="teDel" title="삭제" aria-label="삭제">${icon('trash', 17)}</button>` : '',
+      onTop: dlg => {
+        if (!w) return;
+        const h2 = $('.modal-head h2', dlg);
+        $('#teEdit', dlg).onclick = () => {
+          if ($('#teText', dlg)) return $('#teText', dlg).focus();
+          h2.innerHTML = `<span class="row" style="gap:6px"><input class="input" id="teText" value="${esc(t.text)}" style="min-width:260px">
+            <button type="button" class="btn sm primary" id="teSave">저장</button><button type="button" class="btn sm" id="teCancel">취소</button></span>`;
+          const inp = $('#teText', dlg);
+          const back = () => { h2.textContent = t.text; };
+          const save = async () => {
+            const v = inp.value.trim();
+            if (!v || v === t.text) return back();
+            try { Object.assign(t, await call('prod.update', { id: t.id, patch: { text: v } })); back(); ctx.redraw(); toast('저장했어요.'); } catch (e) { fail(e); }
+          };
+          $('#teSave', dlg).onclick = save;
+          $('#teCancel', dlg).onclick = back;
+          inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(); } if (e.key === 'Escape') { e.preventDefault(); back(); } });
+          inp.focus(); inp.select();
+        };
+        $('#teDel', dlg).onclick = async () => {
+          if (!confirm(`"${t.text}" 삭제할까요?`)) return;
+          try { await call('prod.delete', { id: t.id }); ctx.tasks.splice(ctx.tasks.indexOf(t), 1); ctx.redraw(); dlg.close(); toast('삭제했어요.'); } catch (e) { fail(e); }
+        };
+      },
+      onChange: list => { ctx.comments = ctx.comments.filter(c => !(c.kind === '업무' && c.targetId === id)).concat(list); ctx.redraw(); }
+    });
+  },
+
+  /** 내용만으로 추가 (date: 그날, weekly: 주 할 일) */
+  async add(ctx, ownerId, date, text, weekly) {
+    const t = await call('prod.add', { ownerId, start: date, end: date, text, status: '예정', weekly: !!weekly });
+    ctx.tasks.push(t);
+    ctx.redraw();
+  },
+
+  /** input에 Enter로 추가 연결 */
+  enter(inp, fn) {
+    inp.addEventListener('keydown', async e => {
+      if (e.key !== 'Enter' || e.isComposing || !inp.value.trim()) return;
+      e.preventDefault();
+      const v = inp.value.trim();
+      inp.disabled = true;
+      try { await fn(v); inp.value = ''; } catch (err) { fail(err); }
+      inp.disabled = false;
+      const again = inp.isConnected ? inp : (inp.dataset.key && $(`[data-key="${inp.dataset.key}"]`));
+      if (again) again.focus();
+    });
+  },
+
+  bar(p) {
+    const pc = Math.max(0, Math.min(100, p.progress || 0));
+    return `<div class="pbar"><i style="width:${pc}%"></i></div>`;
+  }
+};
+
+function dday(d) {
+  const n = Math.round((D.parse(d) - D.parse(BOOT.today)) / 86400000);
+  return n === 0 ? '-day' : n > 0 ? '-' + n : '+' + (-n);
+}
+
+/* ===== 제작 > 오늘 한눈에 ===== */
+PAGES['prod.today'] = {
+  title: '오늘 한눈에',
+  render(el, params) {
+    const date = params.date || BOOT.today;
+    const sun = D.add(date, -D.dow(date));
+    const ctx = { tasks: [], comments: [], projects: [], redraw: () => draw() };
+    el.innerHTML = `<div class="page-head"><div><h1>제작팀 오늘 한눈에</h1>
+        ${Sns.dateNav(D.long(date), date !== BOOT.today ? `<button class="btn sm" data-today>오늘</button>` : '')}</div>
+      <div class="row wrap"><input type="date" class="input" style="width:150px" id="pick" value="${esc(date)}">
+        <button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button></div></div>
+      <div id="hpbar"></div><div id="board"><div class="card pad">${skeleton(6)}</div></div>`;
+    $$('[data-nav]', el).forEach(b => b.onclick = () => App.go(App.page, Object.assign({}, params, { date: b.dataset.nav === '1' ? D.nextBiz(date) : D.prevBiz(date) })));
+    const td = $('[data-today]', el); if (td) td.onclick = () => App.go(App.page, Object.assign({}, params, { date: '' }));
+    $('#pick', el).onchange = e => e.target.value && App.go(App.page, Object.assign({}, params, { date: e.target.value }));
+    $('#refresh', el).onclick = () => load();
+
+    const draw = () => {
+      const hb = $('#hpbar', el);
+      if (hb && ctx.hp && !ctx.hp.error) {
+        hb.innerHTML = `<div class="card hpbar">${icon('globe', 18)}<span>홈페이지 이번 주 만료 <b>${ctx.hp.week}</b>건</span><span class="muted">·</span><span>결정 대기 <b>${ctx.hp.pending}</b>건</span><span class="grow"></span><span class="muted" style="font-size:13px">홈페이지 갱신 →</span></div>`;
+        hb.firstChild.onclick = () => App.go('prod.homepage', {});
+      }
+      const people = Prod.people(ctx.tasks);
+      const board = $('#board', el);
+      board.innerHTML = people.length ? people.map(p => {
+        const today = ctx.tasks.filter(t => t.ownerId === p.id && !t.weekly && t.start <= date && t.end >= date);
+        const week = ctx.tasks.filter(t => t.ownerId === p.id && t.weekly && t.start === sun);
+        const d = today.filter(t => t.status === '완료').length;
+        const projs = ctx.projects.filter(x => x.ownerId === p.id);
+        const cardKey = `${p.id}|${date}`;
+        const cardCm = ctx.comments.filter(c => c.kind === '담당자' && c.targetId === cardKey);
+        const ceoLast = cardCm.filter(c => c.ceo).slice(-1)[0];
+        const w = canWrite(p.id) && !p.inactive;
+        return `<div class="card pwide" style="--c:${esc(p.color)}">
+          <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}</h3>
+            <span class="sub">오늘 할 일 ${today.length}건 · 완료 ${d}건</span></div>${ring(d, today.length, 56)}
+            <button class="btn sm" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('chat', 14)} ${has('ceo') ? '피드백' : '코멘트'} ${cardCm.length || ''}</button>
+            <button class="btn sm" data-cal="${esc(p.id)}">${icon('calendar', 14)} 달력</button></div>
+          ${ceoLast ? `<div class="ceo-note" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('crown', 14)}<span>${esc(ceoLast.text)}</span></div>` : ''}
+          <div class="pwide-cols">
+            <div><div class="col-title">오늘 할 일</div>
+              <div class="tlist">${today.map(t => Prod.item(t, ctx)).join('') || '<div class="muted" style="padding:8px 4px">아직 없어요</div>'}</div>
+              ${w ? `<input class="input" data-key="today-${esc(p.id)}" data-addtoday="${esc(p.id)}" placeholder="할 일 입력 후 Enter">` : ''}</div>
+            <div><div class="col-title">이번 주 할 일</div>
+              <div class="tlist">${week.map(t => Prod.item(t, ctx)).join('') || '<div class="muted" style="padding:8px 4px">아직 없어요</div>'}</div>
+              ${w ? `<input class="input" data-key="week-${esc(p.id)}" data-addweek="${esc(p.id)}" placeholder="이번 주 할 일 입력 후 Enter">` : ''}
+              ${projs.length ? `<div class="col-title" style="margin-top:16px">진행 중 프로젝트</div>
+                ${projs.map(x => `<div class="pc-proj" data-goproj="${esc(x.id)}"><span class="stage s-${esc(x.stage)}">${esc(x.stage)}</span>
+                  <span class="grow ell">${esc(x.name)}</span><span class="muted" style="font-size:12px">${x.due ? 'D' + dday(x.due) : ''}</span>
+                  <span style="width:70px">${Prod.bar(x)}</span><b style="font-size:12px;width:34px;text-align:right">${x.progress}%</b></div>`).join('')}` : ''}</div>
+          </div></div>`;
+      }).join('') : `<div class="card empty"><div class="big">👥</div>제작팀 직원이 아직 없어요.</div>`;
+      Prod.bind(board, ctx);
+      $$('[data-addtoday]', board).forEach(inp => Prod.enter(inp, v => Prod.add(ctx, inp.dataset.addtoday, date, v)));
+      $$('[data-addweek]', board).forEach(inp => Prod.enter(inp, v => Prod.add(ctx, inp.dataset.addweek, sun, v, true)));
+      $$('[data-cal]', board).forEach(b => b.onclick = () => App.go('prod.calendar', { owner: b.dataset.cal, month: date.slice(0, 7) }));
+      $$('[data-goproj]', board).forEach(b => b.onclick = () => App.go('prod.projects', { open: b.dataset.goproj }));
+      $$('[data-card]', board).forEach(b => b.onclick = () => Thread.open({
+        team: 'PROD', kind: '담당자', targetId: b.dataset.card, title: `${b.dataset.name} · ${D.label(date)}`, sub: '그날 업무 전체에 대한 코멘트',
+        onChange: list => { ctx.comments = ctx.comments.filter(c => !(c.kind === '담당자' && c.targetId === b.dataset.card)).concat(list); draw(); }
+      }));
+    };
+    const load = async () => {
+      if (Hp.canProd()) call('hp.summary', {}).then(h => { ctx.hp = h; if (ctx.loaded) draw(); }).catch(() => {});
+      try { Object.assign(ctx, await call('prod.view', { from: sun, to: D.add(sun, 6) })); ctx.loaded = true; draw(); } catch (e) { fail(e); }
+    };
+    load();
+    App.timer = setInterval(() => { if (!document.hidden) load(); }, 5 * 60 * 1000);
+  }
+};
+
+/* ===== 제작 > 업무 달력 ===== */
+PAGES['prod.calendar'] = {
+  title: '업무 달력',
+  render(el, params) {
+    const people = staffOf('PROD');
+    const owner = params.owner || (people.some(s => s.id === BOOT.me.id) ? BOOT.me.id : (people[0] && people[0].id));
+    const month = /^\d{4}-\d{2}$/.test(params.month || '') ? params.month : BOOT.today.slice(0, 7);
+    const ownerObj = BOOT.staff.find(s => s.id === owner) || { name: '', color: '#999' };
+    const first = month + '-01';
+    const lastDay = D.fmt(new Date(+month.slice(0, 4), +month.slice(5, 7), 0));
+    const gridStart = D.add(first, -D.dow(first));
+    const gridEnd = D.add(lastDay, 6 - D.dow(lastDay));
+    const w = owner && canWrite(owner);
+    const ctx = { tasks: [], comments: [], projects: [], redraw: () => draw() };
+    const mAdd = (m, n) => D.fmt(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).slice(0, 7);
+    const months = []; for (let i = -12; i <= 1; i++) months.push(mAdd(BOOT.today.slice(0, 7), i));
+    if (months.indexOf(month) < 0) months.push(month);
+    months.sort().reverse();
+
+    if (!owner) { el.innerHTML = `<div class="card empty"><div class="big">👥</div>제작팀 직원이 아직 없어요.</div>`; return; }
+    el.innerHTML = `<div class="page-head"><div><h1>${esc(ownerObj.name)} 업무 달력</h1>
+        <div class="datenav"><button class="icon-btn" data-m="-1" aria-label="이전 달">${icon('left')}</button>
+          <b>${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월</b><button class="icon-btn" data-m="1" aria-label="다음 달">${icon('right')}</button>
+          <select class="input sm" id="monthSel" style="width:auto;margin-left:6px" title="이전 업무일지 바로가기">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월</option>`).join('')}</select></div></div>
+      <div class="row wrap">${people.length > 1 ? `<select class="input" id="ownerSel" style="width:auto">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+        <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+      ${w ? '' : `<div class="muted" style="margin-bottom:10px">${esc(ownerObj.name)}님의 달력은 보기와 코멘트만 할 수 있어요.</div>`}
+      <div class="card cal-wrap"><div class="cal" id="cal">${skeleton(8)}</div></div>`;
+    $$('[data-m]', el).forEach(b => b.onclick = () => App.go('prod.calendar', { owner, month: mAdd(month, +b.dataset.m) }));
+    $('#monthSel', el).onchange = e => App.go('prod.calendar', { owner, month: e.target.value });
+    const os = $('#ownerSel', el); if (os) os.onchange = e => App.go('prod.calendar', { owner: e.target.value, month });
+    $('#refresh', el).onclick = () => load();
+
+    const weeks = [];
+    for (let s = gridStart; s <= gridEnd; s = D.add(s, 7)) weeks.push(s);
+
+    const draw = () => {
+      const html = [`<div class="cal-head">${DOW.map((d, i) => `<div class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${d}요일</div>`).join('')}<div>이번 주 할 일</div></div>`];
+      weeks.forEach((sun, wi) => {
+        const sat = D.add(sun, 6);
+        let cells = '';
+        for (let i = 0; i < 7; i++) {
+          const d = D.add(sun, i);
+          const out = d.slice(0, 7) !== month;
+          const list = ctx.tasks.filter(t => !t.weekly && t.start <= d && t.end >= d);
+          const hol = (BOOT.settings.holidayNames || {})[d];
+          const cls = `${out ? 'out' : ''} ${d === BOOT.today ? 'today' : ''} ${i === 0 || hol ? 'off' : i === 6 ? 'sat' : ''}`;
+          cells += `<div class="cal-cell ${cls}" ${w ? `data-addday="${d}"` : ''}><div class="cal-num"><span>${D.parse(d).getDate()}</span>${hol ? `<em class="hol">${esc(hol)}</em>` : ''}</div>
+            <div class="tlist">${list.map(t => Prod.item(t, ctx)).join('')}</div>
+            ${w ? `<div class="cal-add" data-adday="${d}">+ 추가</div>` : ''}</div>`;
+        }
+        const wk = ctx.tasks.filter(t => t.weekly && t.start === sun);
+        cells += `<div class="cal-memo"><b class="sub">${wi + 1}주차</b>
+          <div class="tlist">${wk.map(t => Prod.item(t, ctx)).join('')}</div>
+          ${w ? `<input class="input sm" data-key="w-${sun}" data-addweek="${sun}" placeholder="할 일 입력 후 Enter">` : ''}</div>`;
+        html.push(`<div class="cal-week2">${cells}</div>`);
+      });
+      const cal = $('#cal', el);
+      cal.innerHTML = html.join('');
+      Prod.bind(cal, ctx);
+      $$('[data-addweek]', cal).forEach(inp => Prod.enter(inp, v => Prod.add(ctx, owner, inp.dataset.addweek, v, true)));
+      // 날짜 칸의 빈 곳이나 "+ 추가"를 누르면 그 자리에 입력칸
+      const openAdd = cell => {
+        if ($('input.cal-inp', cell)) return $('input.cal-inp', cell).focus();
+        const d = cell.dataset.addday;
+        const inp = document.createElement('input');
+        inp.className = 'input sm cal-inp';
+        inp.placeholder = '할 일 입력 후 Enter';
+        inp.dataset.key = 'd-' + d;
+        const add = $('.cal-add', cell); if (add) add.replaceWith(inp); else cell.appendChild(inp);
+        Prod.enter(inp, v => { ctx.reopen = d; return Prod.add(ctx, owner, d, v); });
+        inp.addEventListener('blur', () => setTimeout(() => { if (!inp.value && document.activeElement !== inp && inp.isConnected) draw(); }, 200));
+        inp.focus();
+      };
+      $$('[data-addday]', cal).forEach(c => c.onclick = e => {
+        if (e.target.closest('.titem') || e.target.tagName === 'INPUT') return;
+        openAdd(c);
+      });
+      if (ctx.reopen) { const c = $(`[data-addday="${ctx.reopen}"]`, cal); ctx.reopen = null; if (c) openAdd(c); }
+    };
+    const load = async () => {
+      try { Object.assign(ctx, await call('prod.view', { from: gridStart, to: gridEnd, ownerId: owner })); draw(); } catch (e) { fail(e); }
+    };
+    load();
+  }
+};
+
+/* ===== 제작 > 프로젝트 보드 ===== */
+PAGES['prod.projects'] = {
+  title: '프로젝트',
+  render(el, params) {
+    let projects = [], mineOnly = false;
+    el.innerHTML = `<div class="page-head"><div><h1>프로젝트 보드</h1></div>
+      <div class="row wrap"><label class="check"><input type="checkbox" id="mine"> 내 담당만</label>
+        ${has('staff') || has('admin') ? `<button class="btn primary" id="newProj">${icon('plus', 16)} 새 프로젝트</button>` : ''}</div></div>
+      <div class="kanban" id="kb">${PROD_STAGES.map(() => `<div class="kcol">${skeleton(3)}</div>`).join('')}</div>`;
+    $('#mine', el).onchange = e => { mineOnly = e.target.checked; draw(); };
+    const np = $('#newProj', el); if (np) np.onclick = () => this.edit(null, set);
+    const set = r => { projects = r.projects; draw(); };
+
+    const draw = () => {
+      const list = projects.filter(p => !mineOnly || p.ownerId === BOOT.me.id);
+      $('#kb', el).innerHTML = PROD_STAGES.map(st => {
+        let items = list.filter(p => p.stage === st);
+        let more = 0;
+        if (st === '완료' && items.length > 12) { items = items.slice().sort((a, b) => a.updatedAt < b.updatedAt ? 1 : -1); more = items.length - 12; items = items.slice(0, 12); }
+        return `<div class="kcol" data-stage="${st}"><div class="kcol-h"><span class="stage s-${st}">${st}</span><b>${list.filter(p => p.stage === st).length}</b></div>
+          ${items.map(p => {
+            const o = BOOT.staff.find(s => s.id === p.ownerId) || { name: p.owner, color: '#9AA1AD' };
+            const late = p.due && p.stage !== '완료' && p.due < BOOT.today;
+            return `<div class="kcard card" data-pid="${esc(p.id)}" ${canWrite(p.ownerId) ? 'draggable="true"' : ''}>
+              <div class="row" style="justify-content:space-between;gap:6px"><span class="muted ell" style="font-size:12px">${esc(p.client || '업체 미지정')}</span>
+                ${p.comments.n ? `<span class="cbadge ${p.comments.ceo ? 'ceo' : ''}">${icon(p.comments.ceo ? 'crown' : 'chat', 12)}${p.comments.n}</span>` : ''}</div>
+              <b class="kname">${esc(p.name)}</b>
+              <div class="row" style="gap:6px;margin:6px 0">${avatar(o, 'sm')}<span style="font-size:12.5px">${esc(o.name)}</span><span class="grow"></span>
+                ${p.due ? `<span class="pill ${late ? 'danger' : ''}" style="font-size:11px">${late ? '지연 ' : ''}${esc(p.due.slice(5).replace('-', '/'))}</span>` : ''}</div>
+              <div class="row" style="gap:8px">${Prod.bar(p)}<b style="font-size:12px">${p.progress}%</b></div>
+              <div class="muted" style="font-size:12px;margin-top:6px">연결 업무 ${p.taskCount}건${p.lastTask ? ` · 최근 ${esc(p.lastTask.slice(5).replace('-', '/'))}` : ''}</div></div>`;
+          }).join('') || '<div class="muted kempty">없음</div>'}
+          ${more ? `<div class="muted kempty">이전 완료 ${more}건 더</div>` : ''}</div>`;
+      }).join('');
+      const kb = $('#kb', el);
+      $$('[data-pid]', kb).forEach(c => {
+        c.onclick = () => this.detail(projects.find(p => p.id === c.dataset.pid), set);
+        c.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', c.dataset.pid); c.classList.add('dragging'); });
+        c.addEventListener('dragend', () => c.classList.remove('dragging'));
+      });
+      $$('[data-stage]', kb).forEach(col => {
+        col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+        col.addEventListener('dragleave', () => col.classList.remove('over'));
+        col.addEventListener('drop', async e => {
+          e.preventDefault(); col.classList.remove('over');
+          const p = projects.find(x => x.id === e.dataTransfer.getData('text/plain'));
+          if (!p || p.stage === col.dataset.stage) return;
+          const prev = p.stage; p.stage = col.dataset.stage; if (p.stage === '완료') p.progress = 100; draw();
+          try { set(await call('prod.projectStage', { id: p.id, stage: p.stage })); }
+          catch (err) { p.stage = prev; draw(); fail(err); }
+        });
+      });
+    };
+    call('prod.projects').then(r => {
+      set(r);
+      if (params.open) { const p = projects.find(x => x.id === params.open); if (p) this.detail(p, set); }
+    }).catch(fail);
+  },
+
+  edit(p, set) {
+    const v = p || { client: '', name: '', ownerId: BOOT.me.id, start: BOOT.today, due: '', stage: '기획', progress: 0, memo: '' };
+    const owners = staffOf('PROD');
+    if (!owners.some(s => s.id === v.ownerId)) owners.unshift(BOOT.staff.find(s => s.id === v.ownerId) || BOOT.me);
+    openModal({
+      title: p ? '프로젝트 수정' : '새 프로젝트',
+      okText: p ? '저장' : '만들기',
+      body: `<div class="field"><label>프로젝트 이름</label><input class="input" name="name" value="${esc(v.name)}" placeholder="예) 몬스터미디어 홈페이지 리뉴얼"></div>
+        <div class="row" style="gap:10px">
+          <div class="field grow"><label>업체</label><input class="input" name="client" list="pjClients" value="${esc(v.client)}" autocomplete="off">
+            <datalist id="pjClients">${Prod.allClients().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+          <div class="field grow"><label>담당</label><select class="input" name="ownerId" ${has('admin') ? '' : 'disabled'}>
+            ${owners.map(s => `<option value="${esc(s.id)}" ${s.id === v.ownerId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+        </div>
+        <div class="row" style="gap:10px">
+          <div class="field grow"><label>시작일</label><input class="input" type="date" name="start" value="${esc(v.start)}"></div>
+          <div class="field grow"><label>목표일</label><input class="input" type="date" name="due" value="${esc(v.due)}"></div>
+        </div>
+        <div class="row" style="gap:10px">
+          <div class="field grow"><label>단계</label><select class="input" name="stage">${PROD_STAGES.map(s => `<option ${s === v.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div class="field grow"><label>진행률 <b id="pv">${v.progress}%</b></label><input type="range" name="progress" min="0" max="100" step="5" value="${v.progress}" style="width:100%"></div>
+        </div>
+        <div class="field"><label>메모</label><textarea class="input" name="memo" rows="2">${esc(v.memo)}</textarea></div>
+        ${p ? `<button type="button" class="btn sm danger" id="pjDel">프로젝트 삭제</button>` : ''}`,
+      onOpen: f => {
+        f.progress.oninput = () => $('#pv', f).textContent = f.progress.value + '%';
+        const del = $('#pjDel', f);
+        if (del) del.onclick = async () => {
+          if (!confirm('프로젝트를 삭제할까요? 연결된 업무는 남고 연결만 풀립니다.')) return;
+          try { set(await call('prod.projectDelete', { id: p.id })); $('#modal').close(); toast('삭제했습니다.'); } catch (e) { fail(e); }
+        };
+      },
+      async onOk(f) {
+        const client = f.client.value.trim();
+        const newClient = !!client && Prod.allClients().indexOf(client) < 0;
+        set(await call('prod.projectSave', {
+          id: p ? p.id : '', name: f.name.value, client, newClient, ownerId: f.ownerId.value, start: f.start.value, due: f.due.value,
+          stage: f.stage.value, progress: f.progress.value, memo: f.memo.value
+        }));
+        if (newClient) BOOT.clients.push({ name: client, team: 'PROD' });
+        toast('저장했습니다.');
+      }
+    });
+  },
+
+  async detail(p, set) {
+    if (!p) return;
+    const dlg = $('#modal');
+    const w = canWrite(p.ownerId);
+    dlg.innerHTML = `<div class="modal-head"><div><h2>${esc(p.name)}</h2><div class="sub" style="font-size:13px">${esc(p.client || '업체 미지정')} · ${esc(p.owner)} · ${esc(p.stage)}</div></div>
+      <button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
+      <div class="modal-body">
+        <div class="row" style="gap:10px;margin-bottom:12px">${Prod.bar(p)}<b>${p.progress}%</b></div>
+        <div class="row wrap" style="gap:16px;font-size:13px;margin-bottom:12px"><span>시작 <b>${esc(p.start || '-')}</b></span><span>목표 <b>${esc(p.due || '-')}</b></span>
+          ${p.due && p.stage !== '완료' ? `<span class="pill ${p.due < BOOT.today ? 'danger' : ''}">D${dday(p.due)}</span>` : ''}</div>
+        ${p.memo ? `<div class="memo-ro" style="margin-bottom:12px">${esc(p.memo).replace(/\n/g, '<br>')}</div>` : ''}
+        <h3 style="font-size:14px;margin:8px 0">업무 히스토리</h3><div id="pjTasks">${skeleton(3)}</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="pjCmt">${icon(p.comments.ceo ? 'crown' : 'chat', 14)} ${has('ceo') ? '피드백' : '코멘트'} ${p.comments.n || ''}</button>
+        ${w ? `<button class="btn primary" id="pjEdit">수정</button>` : ''}</div>`;
+    $$('[data-close]', dlg).forEach(b => b.onclick = () => dlg.close());
+    if (!dlg.open) dlg.showModal();
+    $('#pjCmt', dlg).onclick = () => Thread.open({ team: 'PROD', kind: '프로젝트', targetId: p.id, title: p.name, sub: '프로젝트 코멘트',
+      onChange: list => { p.comments = { n: list.length, ceo: list.some(c => c.ceo) }; } });
+    const ed = $('#pjEdit', dlg); if (ed) ed.onclick = () => this.edit(p, set);
+    try {
+      const r = await call('prod.projectTasks', { id: p.id });
+      const box = $('#pjTasks', dlg);
+      if (!box) return;
+      box.innerHTML = r.tasks.length ? `<div class="pj-hist">${r.tasks.map(t => `<div class="row" style="gap:10px;padding:6px 0;border-bottom:1px solid var(--line2)">
+          <span class="muted" style="width:92px;font-size:12.5px;flex:none">${esc(t.start === t.end ? D.label(t.start) : Prod.period(t))}</span>
+          <span class="grow ${t.status === '완료' ? 'muted' : ''}">${t.status === '완료' ? '✓ ' : ''}${esc(t.text)}</span><span class="muted" style="font-size:12px">${esc(t.owner)}</span></div>`).join('')}</div>`
+        : '<div class="muted" style="padding:8px 0">아직 연결된 업무가 없어요. 달력에서 업무를 추가할 때 이 프로젝트를 선택하세요.</div>';
+    } catch (e) { fail(e); }
+  }
+};
+</script>
+
+  <script>
+/* ===== 제작 > 홈페이지 갱신 ===== */
+const HP_DECISIONS = ['미검토', '갱신필요', '갱신불필요', '보류'];
+const HP_KINDS = ['호스팅', 'SSL', '도메인'];
+const HP_STATUS = ['결정대기', '갱신대기', '갱신완료', '확인완료'];
+
+const Hp = {
+  canProd() { return has('admin') || (has('staff') && BOOT.me.team === 'PROD'); },
+  canDecide() { return has('ceo') || has('admin'); },
+  days(d) { return d ? Math.round((D.parse(d) - D.parse(BOOT.today)) / 86400000) : null; },
+  ddBadge(d) {
+    const n = this.days(d);
+    if (n === null) return `<span class="dd none">날짜?</span>`;
+    const cls = n < 0 ? 'over' : n <= 30 ? 'soon' : 'later';
+    return `<span class="dd ${cls}">${n < 0 ? `경과 ${-n}일` : n === 0 ? 'D-day' : 'D-' + n}</span>`;
+  },
+  status(it) { return it.decision === '갱신필요' ? '갱신대기' : it.decision === '갱신불필요' ? '확인완료' : '결정대기'; },
+  addMonths(s, n) {
+    const [y, m, d] = s.split('-').map(Number);
+    const t = m - 1 + n, ny = y + Math.floor(t / 12), nm = ((t % 12) + 12) % 12;
+    const last = new Date(ny, nm + 1, 0).getDate();
+    return `${ny}-${String(nm + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+  },
+  period() {
+    const y = +BOOT.today.slice(0, 4), m = +BOOT.today.slice(5, 7);
+    return { from: BOOT.today.slice(0, 8) + '01', to: D.fmt(new Date(y, m + 1, 0)), label: `${m}월+${m === 12 ? 1 : m + 1}월` };
+  },
+  kindChip(k) { return `<span class="kchip k-${esc(k)}">${esc(k)}</span>`; },
+  decPill(d) { return `<span class="dec d-${esc(d)}">${esc(d)}</span>`; },
+  stPill(s) { return `<span class="stp s-${esc(s)}">${esc(s)}</span>`; },
+  match(q, it) {
+    if (!q) return true;
+    const s = (it.client + ' ' + it.domain + ' ' + it.id).toLowerCase().replace(/\s+/g, '');
+    return s.indexOf(q.toLowerCase().replace(/\s+/g, '')) >= 0;
+  }
+};
+
+PAGES['prod.homepage'] = {
+  title: '홈페이지 갱신',
+  render(el, params) {
+    const P = Hp.period();
+    const y = +BOOT.today.slice(0, 4), m = +BOOT.today.slice(5, 7);
+    const thisEnd = D.fmt(new Date(y, m, 0)), nextStart = D.add(thisEnd, 1);
+    const VIEWS = [['period', `이번달+다음달 (${P.label})`], ['this', `이번달 (${m}월)`], ['next', `다음달 (${m === 12 ? 1 : m + 1}월)`],
+      ['decide', '결정 대기'], ['unpaid', '미수금'], ['all', '전체 목록'], ['history', '갱신이력']];
+    const st = { data: null, view: params.view || (has('ceo') ? 'decide' : 'period'), q: '', kind: '', prog: '', limit: 200 };
+    const edit = Hp.canProd() || Hp.canDecide();
+    el.innerHTML = `<div class="page-head"><div><h1>홈페이지 갱신</h1></div>
+      <div class="row wrap">${Hp.canProd() ? `<button class="btn primary" id="hpAdd">${icon('plus', 16)} 등록</button>` : ''}</div></div>
+      <div class="card hp-ctrl">
+        <label>조회 <select class="input sm" id="hpView">${VIEWS.map(([k, l]) => `<option value="${k}" ${st.view === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>종류 <select class="input sm" id="hpKind"><option value="">전체</option>${HP_KINDS.map(k => `<option>${k}</option>`).join('')}</select></label>
+        <label>진행상황 <select class="input sm" id="hpProg"><option value="">전체</option><option>대기</option><option>갱신완료</option><option>확인완료</option></select></label>
+        <input class="input sm" id="hpQ" placeholder="업체·도메인 검색" style="width:180px">
+        <span class="grow"></span><b id="hpCount"></b>
+        <button class="btn sm" id="hpRefresh" title="새로고침">${icon('refresh', 14)}</button>
+      </div>
+      <div class="card table-wrap"><div id="hpBody">${skeleton(8)}</div></div>`;
+    $('#hpView', el).onchange = e => { st.view = e.target.value; st.limit = 200; draw(); };
+    $('#hpKind', el).onchange = e => { st.kind = e.target.value; draw(); };
+    $('#hpProg', el).onchange = e => { st.prog = e.target.value; draw(); };
+    $('#hpQ', el).addEventListener('input', e => { st.q = e.target.value.trim(); draw(); });
+    $('#hpRefresh', el).onclick = () => load(true);
+    const add = $('#hpAdd', el); if (add) add.onclick = () => this.manual(set);
+    const set = d => { st.data = d; draw(); };
+
+    const rowsFor = () => {
+      const d = st.data, items = d.items, H = d.history.filter(h => h.id);
+      const byId = {}; items.forEach(it => byId[it.id] = it);
+      const fromH = h => ({ it: byId[h.id] || { id: h.id, client: h.client, kind: h.kind, domain: h.domain, decision: h.decision, expiry: h.after }, h, exp: h.after, prog: '갱신완료' });
+      const fromI = it => ({ it, exp: it.expiry, prog: it.decision === '갱신불필요' ? '확인완료' : '대기' });
+      const range = (a, b) => {
+        // 기간 안에 만료였던 항목: 아직 처리 전(원장) + 이미 갱신한 것(이력의 갱신 전 만료일)
+        const done = H.filter(h => h.before >= a && h.before <= b);
+        const doneIds = new Set(done.map(h => h.id));
+        return items.filter(it => it.expiry >= a && it.expiry <= b && !(doneIds.has(it.id) && it.expiry === (done.find(h => h.id === it.id) || {}).after))
+          .map(fromI).concat(done.map(fromH));
+      };
+      let rows;
+      if (st.view === 'period') rows = range(P.from, P.to);
+      else if (st.view === 'this') rows = range(P.from, thisEnd);
+      else if (st.view === 'next') rows = range(nextStart, P.to);
+      else if (st.view === 'decide') rows = items.filter(it => (it.decision === '미검토' || it.decision === '보류') && it.expiry >= D.add(BOOT.today, -30) && it.expiry <= P.to).map(fromI);
+      else if (st.view === 'unpaid') rows = H.filter(h => {
+        if (h.paidAt || h.decision === '갱신불필요') return false;
+        const it = byId[h.id];
+        return !(it && it.paidAt && it.paidAt >= D.add(h.at.slice(0, 10), -60));
+      }).map(fromH);
+      else rows = items.map(fromI);
+      rows = rows.filter(r => (!st.kind || r.it.kind === st.kind) && (!st.prog || r.prog === st.prog) && Hp.match(st.q, r.it));
+      // 기간 보기는 원래 만료일(갱신 전) 순서
+      const key = r => st.view === 'unpaid' ? r.h.at : (r.h ? r.h.before : r.exp) || '9999';
+      return rows.sort((a, b) => st.view === 'unpaid' ? (key(a) < key(b) ? 1 : -1) : (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    };
+
+    const draw = () => {
+      if (!st.data) return;
+      const body = $('#hpBody', el);
+      if (st.view === 'history') {
+        const H = st.data.history.filter(h => h.id && Hp.match(st.q, h) && (!st.kind || h.kind === st.kind)).sort((a, b) => a.at < b.at ? 1 : -1);
+        $('#hpCount', el).textContent = H.length + '건';
+        body.innerHTML = `<table class="table hp-table"><colgroup><col style="width:140px"><col style="width:76px"><col><col style="width:110px"><col style="width:110px"><col style="width:96px"><col style="width:110px"><col style="width:22%"></colgroup><thead><tr><th class="c">처리일시</th><th class="c">종류</th><th>업체명</th><th class="c">갱신 전</th><th class="c">갱신 후</th><th class="c">갱신여부</th><th class="c">수금날짜</th><th>도메인</th></tr></thead>
+          <tbody>${H.slice(0, st.limit).map(h => `<tr><td class="c num">${esc(h.at.slice(0, 16))}</td><td class="c">${Hp.kindChip(h.kind)}</td><td><b>${esc(h.client)}</b></td>
+            <td class="c num muted">${esc(h.before)}</td><td class="c num"><b>${esc(h.after)}</b></td><td class="c">${Hp.decPill(h.decision)}</td><td class="c num">${esc(h.paidAt) || '-'}</td>
+            <td class="muted ell">${esc(h.domain)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">이력이 없어요</td></tr>'}</tbody></table>
+          ${H.length > st.limit ? `<button class="btn more" id="hpMore">더 보기</button>` : ''}`;
+      } else {
+        const rows = rowsFor();
+        $('#hpCount', el).textContent = rows.length + '건';
+        body.innerHTML = `<table class="table hp-table"><colgroup><col style="width:76px"><col style="width:20%"><col style="width:110px"><col style="width:120px"><col style="width:116px"><col><col style="width:140px"><col style="width:18%"></colgroup><thead><tr><th class="c">종류</th><th>업체명</th><th class="c">종료일</th><th class="c">갱신여부</th><th class="c">진행상황</th><th>이슈</th><th class="c">수금날짜</th><th>도메인</th></tr></thead>
+          <tbody>${rows.slice(0, st.limit).map((r, i) => this.tr(r, i, edit)).join('') || '<tr><td colspan="8" class="empty">해당 항목이 없어요 🎉</td></tr>'}</tbody></table>
+          ${rows.length > st.limit ? `<button class="btn more" id="hpMore">더 보기 (${rows.length - st.limit})</button>` : ''}`;
+        this.bind(body, rows, set, draw);
+      }
+      const more = $('#hpMore', el); if (more) more.onclick = () => { st.limit += 200; draw(); };
+    };
+
+    const load = async fresh => {
+      try { set(await call('hp.data', { fresh: !!fresh })); if (fresh) toast('새로 불러왔어요.'); }
+      catch (e) { $('#hpBody', el).innerHTML = `<div class="empty">목록을 불러오지 못했어요.<br><span class="muted">${esc(e.message)}</span></div>`; }
+    };
+    load(false);
+  },
+
+  tr(r, i, edit) {
+    const it = r.it, done = r.prog === '갱신완료';
+    const n = Hp.days(r.exp);
+    const cls = done || r.prog === '확인완료' ? '' : n !== null && n < 0 ? 'over' : n !== null && n <= 30 ? 'soon' : '';
+    const canRow = edit && it.row;
+    const dec = done && r.h ? r.h.decision : it.decision;
+    const link = it.adminUrl && /^https?:\/\/[^/]+\./.test(it.adminUrl) ? it.adminUrl : '';
+    const paid = r.h ? (r.h.paidAt || '') : (it.paidAt || '');
+    return `<tr class="hp-tr ${r.prog === '확인완료' ? 'muted-row' : ''}" data-i="${i}">
+      <td class="c">${Hp.kindChip(it.kind)}</td>
+      <td>${canRow ? `<button class="linkbtn" data-edit title="눌러서 수정">${esc(it.client)}</button>` : `<b>${esc(it.client)}</b>`}</td>
+      <td class="c num"><span class="exp ${cls}">${esc(r.exp || '-')}</span></td>
+      <td class="c">${canRow && !done ? `<select class="cellsel dec-${esc(dec)}" data-dec>${HP_DECISIONS.map(d => `<option ${d === dec ? 'selected' : ''}>${d}</option>`).join('')}</select>` : `<span class="dec d-${esc(dec)}">${esc(dec)}</span>`}</td>
+      <td class="c">${canRow ? `<select class="cellsel prog-${esc(r.prog)}" data-prog>${['대기', '갱신완료', '확인완료'].map(p => `<option ${p === r.prog ? 'selected' : ''}>${p}</option>`).join('')}</select>` : `<span class="stp s-${esc(r.prog)}">${esc(r.prog)}</span>`}</td>
+      <td>${canRow ? `<input class="cellin" data-memo value="${esc(it.memo)}" placeholder="-">` : esc(it.memo)}</td>
+      <td class="c">${canRow ? `<input class="cellin ${paid ? '' : 'is-empty'}" type="date" data-paid value="${esc(paid)}" title="수금날짜">` : esc(paid || '-')}</td>
+      <td class="muted ell">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(it.domain)}</a>` : esc(it.domain)}</td>
+    </tr>`;
+  },
+
+  bind(body, rows, set, draw) {
+    const run = async (sel, p) => {
+      sel.disabled = true;
+      try { set(await p); } catch (e) { fail(e); draw(); }
+    };
+    $$('.hp-tr', body).forEach(tr => {
+      const r = rows[+tr.dataset.i], it = r.it;
+      const ed = $('[data-edit]', tr);
+      if (ed) ed.onclick = () => PAGES['prod.homepage'].edit(it, set);
+      const dec = $('[data-dec]', tr);
+      if (dec) dec.onchange = () => run(dec, call('hp.decide', { id: it.id, decision: dec.value }).then(d => { toast(`${it.client}: ${dec.value}`); return d; }));
+      const prog = $('[data-prog]', tr);
+      if (prog) prog.onchange = () => {
+        const v = prog.value;
+        if (v === r.prog) return;
+        if (v === '갱신완료') {
+          if (!it.expiry) { toast('종료일이 비어 있어요. 시트에서 날짜를 먼저 넣어주세요.', true); return draw(); }
+          const nx = it.newExpiry || Hp.addMonths(it.expiry, it.months || 12);
+          if (!confirm(`${it.client} (${it.kind})\n종료일 ${it.expiry} → ${nx} 로 갱신 완료 처리할까요?`)) return draw();
+          return run(prog, call('hp.complete', { id: it.id, newExpiry: nx }).then(d => { toast('갱신 완료로 저장했어요.'); return d; }));
+        }
+        if (r.prog === '갱신완료') {
+          if (!r.h) return draw();
+          if (!confirm(`${it.client} 갱신 완료를 취소할까요?\n종료일이 ${r.h.before}(으)로 돌아가고 그 갱신이력 줄이 지워져요.`)) return draw();
+          return run(prog, call('hp.undo', { id: r.h.id, row: r.h.row }).then(d => { toast('갱신 완료를 취소했어요.'); return d; }));
+        }
+        // 대기 ↔ 확인완료 : 결정 값으로
+        run(prog, call('hp.decide', { id: it.id, decision: v === '확인완료' ? '갱신불필요' : '미검토' }));
+      };
+      const memo = $('[data-memo]', tr);
+      if (memo) memo.onchange = () => run(memo, call('hp.saveInfo', { id: it.id, memo: memo.value }));
+      const paid = $('[data-paid]', tr);
+      if (paid) paid.onchange = () => run(paid, r.h ? call('hp.setPaid', { row: r.h.row, id: r.h.id, paidAt: paid.value }) : call('hp.saveInfo', { id: it.id, paidAt: paid.value }));
+    });
+  },
+
+  edit(it, set) {
+    const manual = String(it.id).startsWith('MANUAL|');
+    openModal({
+      title: '홈페이지 정보 수정', okText: '저장',
+      body: `<div class="field"><label>업체명</label><input class="input" name="client" value="${esc(it.client)}"></div>
+        <div class="row" style="gap:10px">
+          <div class="field" style="width:130px"><label>종류</label><select class="input" name="kind">${HP_KINDS.map(k => `<option ${k === it.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+          <div class="field grow"><label>도메인</label><input class="input" name="domain" value="${esc(it.domain)}"></div>
+        </div>
+        <div class="row" style="gap:10px">
+          <div class="field" style="width:170px"><label>종료일</label><input class="input" type="date" name="expiry" value="${esc(it.expiry)}"></div>
+          <div class="field grow"><label>이슈·메모</label><input class="input" name="memo" value="${esc(it.memo)}"></div>
+        </div>
+        ${manual ? '<button type="button" class="btn sm danger" data-hpdel style="margin-top:10px">이 항목 삭제</button>' : ''}`,
+      onOpen: f => {
+        const del = f.querySelector('[data-hpdel]');
+        if (del) del.onclick = async () => {
+          if (!confirm(`${it.client} (${it.kind}) 항목을 삭제할까요?`)) return;
+          try { set(await call('hp.deleteManual', { id: it.id })); toast('삭제했어요.'); $('#modal').close(); } catch (e) { fail(e); }
+        };
+      },
+      async onOk(f) {
+        if (!f.client.value.trim()) throw new Error('업체명을 입력하세요.');
+        if (!f.expiry.value) throw new Error('종료일을 입력하세요.');
+        set(await call('hp.saveInfo', { id: it.id, client: f.client.value.trim(), kind: f.kind.value, domain: f.domain.value.trim(), expiry: f.expiry.value, memo: f.memo.value }));
+        toast('저장했어요.');
+      }
+    });
+  },
+
+  manual(set) {
+    openModal({
+      title: '홈페이지 등록', okText: '등록',
+      body: `<div class="field"><label>업체명</label><input class="input" name="client" list="hpClients" autocomplete="off">
+          <datalist id="hpClients">${Prod.allClients().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div class="row" style="gap:10px">
+          <div class="field" style="width:130px"><label>종류</label><select class="input" name="kind">${HP_KINDS.map(k => `<option>${k}</option>`).join('')}</select></div>
+          <div class="field grow"><label>도메인</label><input class="input" name="domain" placeholder="example.co.kr"></div>
+        </div>
+        <div class="row" style="gap:10px">
+          <div class="field" style="width:170px"><label>만료일</label><input class="input" type="date" name="expiry"></div>
+          <div class="field grow"><label>이슈·메모</label><input class="input" name="memo"></div>
+        </div>`,
+      async onOk(f) {
+        const data = { client: f.client.value, kind: f.kind.value, domain: f.domain.value, expiry: f.expiry.value, memo: f.memo.value };
+        if (!data.expiry) throw new Error('만료일을 입력하세요.');
+        try { set(await call('hp.addManual', data)); }
+        catch (e) {
+          if (!String(e.message).startsWith('DUP:')) throw e;
+          if (!confirm(`이미 같은 항목이 있어요:\n${e.message.slice(4)}\n\n그래도 등록할까요?`)) throw new Error('등록을 취소했어요.');
+          set(await call('hp.addManual', Object.assign({ force: true }, data)));
+        }
+        toast('등록했어요.');
+      }
+    });
+  }
+};
+
+/* ===== 제작 > 정기결제 ===== */
+const Pay = {
+  next(p) {
+    if (!p.day) return '';
+    const t = BOOT.today, y = +t.slice(0, 4), m = +t.slice(5, 7);
+    const mk = (yy, mm, dd) => { const last = new Date(yy, mm, 0).getDate(); return `${yy}-${String(mm).padStart(2, '0')}-${String(Math.min(dd, last)).padStart(2, '0')}`; };
+    if (p.cycle === '매월') {
+      const d = +p.day; let s = mk(y, m, d);
+      if (s < t) s = m === 12 ? mk(y + 1, 1, d) : mk(y, m + 1, d);
+      return s;
+    }
+    const [mm, dd] = p.day.split('-').map(Number);
+    let s = mk(y, mm, dd); if (s < t) s = mk(y + 1, mm, dd);
+    return s;
+  },
+  money(n, cur) { return cur === 'USD' ? '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) : Number(n).toLocaleString('ko-KR') + '원'; },
+  dayLabel(p) { return !p.day ? '-' : p.cycle === '매월' ? `${p.day}일` : `${+p.day.split('-')[0]}월 ${+p.day.split('-')[1]}일`; }
+};
+
+PAGES['prod.payments'] = {
+  title: '정기결제',
+  render(el) {
+    let items = [];
+    const w = Hp.canProd();
+    el.innerHTML = `<div class="page-head"><div><h1>정기결제</h1></div>
+      ${w ? `<button class="btn primary" id="payAdd">${icon('plus', 16)} 등록</button>` : ''}</div>
+      <div id="paySum"></div><div class="card table-wrap"><div id="payList">${skeleton(6)}</div></div>`;
+    const set = r => { items = r.items; draw(); };
+    const add = $('#payAdd', el); if (add) add.onclick = () => this.edit(null, set);
+    const draw = () => {
+      const act = items.filter(p => p.active);
+      const sum = cur => {
+        const l = act.filter(p => p.currency === cur);
+        const month = l.reduce((s, p) => s + (p.cycle === '매월' ? p.amount : p.amount / 12), 0);
+        return { month, year: month * 12, n: l.length };
+      };
+      const k = sum('KRW'), u = sum('USD');
+      $('#paySum', el).innerHTML = `<div class="stats">
+        <div class="card stat"><span>월 평균 (원화)</span><b>${Pay.money(Math.round(k.month), 'KRW')}</b></div>
+        <div class="card stat"><span>연간 합계 (원화)</span><b>${Pay.money(Math.round(k.year), 'KRW')}</b></div>
+        <div class="card stat"><span>월 평균 (달러)</span><b>${Pay.money(u.month, 'USD')}</b></div>
+        <div class="card stat"><span>사용 중</span><b>${act.length}<small>건</small></b></div></div>`;
+      const sorted = act.map(p => ({ p, n: Pay.next(p) })).sort((a, b) => (a.n || '9') < (b.n || '9') ? -1 : 1)
+        .concat(items.filter(p => !p.active).map(p => ({ p, n: '' })));
+      $('#payList', el).innerHTML = `<table class="table"><colgroup><col style="width:22%"><col style="width:80px"><col style="width:110px"><col style="width:130px"><col style="width:170px"><col></colgroup>
+        <thead><tr><th>서비스</th><th class="c">주기</th><th class="c">결제일</th><th class="r">금액</th><th class="c">다음 결제일</th><th>메모</th></tr></thead><tbody>
+        ${sorted.map(({ p, n }) => `<tr class="${p.active ? '' : 'inactive'}">
+          <td>${w ? `<button class="linkbtn" data-pedit="${esc(p.id)}">${esc(p.service)}</button>` : `<b>${esc(p.service)}</b>`}${p.active ? '' : ' <span class="pill">해지</span>'}</td>
+          <td class="c">${esc(p.cycle)}</td><td class="c num">${esc(Pay.dayLabel(p))}</td>
+          <td class="r num">${Pay.money(p.amount, p.currency)}</td>
+          <td class="c num">${n ? `${esc(n.slice(5).replace('-', '/'))} ${Hp.ddBadge(n)}` : '<span class="muted">-</span>'}</td>
+          <td class="muted">${esc(p.memo)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 정기결제가 없어요</td></tr>'}
+        </tbody></table>`;
+      $$('[data-pedit]', el).forEach(b => b.onclick = () => this.edit(items.find(p => p.id === b.dataset.pedit), set));
+    };
+    call('pay.list').then(set).catch(fail);
+  },
+
+  edit(p, set) {
+    const v = p || { service: '', amount: '', currency: 'KRW', cycle: '매월', day: '', memo: '', active: true };
+    openModal({
+      title: p ? '정기결제 수정' : '정기결제 등록', okText: '저장',
+      body: `<div class="field"><label>서비스</label><input class="input" name="service" value="${esc(v.service)}"></div>
+        <div class="row" style="gap:10px">
+          <div class="field grow"><label>금액</label><input class="input" name="amount" inputmode="decimal" value="${esc(v.amount)}"></div>
+          <div class="field" style="width:110px"><label>통화</label><select class="input" name="currency"><option ${v.currency === 'KRW' ? 'selected' : ''}>KRW</option><option ${v.currency === 'USD' ? 'selected' : ''}>USD</option></select></div>
+        </div>
+        <div class="row" style="gap:10px">
+          <div class="field" style="width:120px"><label>주기</label><select class="input" name="cycle"><option ${v.cycle === '매월' ? 'selected' : ''}>매월</option><option ${v.cycle === '매년' ? 'selected' : ''}>매년</option></select></div>
+          <div class="field grow"><label>결제일 <small class="muted" id="dayHint"></small></label><input class="input" name="day" value="${esc(v.day)}"></div>
+        </div>
+        <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(v.memo)}"></div>
+        <label class="check"><input type="checkbox" name="active" ${v.active ? 'checked' : ''}> 사용 중 (해지했으면 끄기)</label>
+        ${p ? `<div style="margin-top:12px"><button type="button" class="btn sm danger" id="payDel">삭제</button></div>` : ''}`,
+      onOpen: f => {
+        const hint = () => { $('#dayHint', f).textContent = f.cycle.value === '매월' ? '숫자만 (예: 15)' : '월-일 (예: 4-3)'; };
+        f.cycle.onchange = hint; hint();
+        const del = $('#payDel', f);
+        if (del) del.onclick = async () => {
+          if (!confirm('삭제할까요? 해지만 했다면 "사용 중"을 끄는 걸 추천해요.')) return;
+          try { set(await call('pay.delete', { id: p.id })); $('#modal').close(); } catch (e) { fail(e); }
+        };
+      },
+      async onOk(f) {
+        set(await call('pay.save', { id: p ? p.id : '', service: f.service.value, amount: f.amount.value, currency: f.currency.value,
+          cycle: f.cycle.value, day: f.day.value.trim(), memo: f.memo.value, active: f.active.checked }));
+        toast('저장했어요.');
+      }
+    });
+  }
+};
+</script>
+
+  <script>
+/* ===== 관리 > 직원 관리 ===== */
+const TEAM_OPTS = [['SNS', 'SNS팀'], ['PROD', '제작팀'], ['', '없음 (대표 등)']];
+const ROLE_OPTS = [['staff', '직원'], ['ceo', '대표'], ['admin', '관리자']];
+const COLORS = ['#5B6CFF', '#22A06B', '#E1306C', '#F2994A', '#7C5CFF', '#2F80ED', '#EB5757', '#00A3A3', '#C2410C', '#9B51E0', '#0EA5E9', '#65A30D'];
+
+PAGES['admin.staff'] = {
+  title: '직원 관리',
+  roles: ['admin'],
+  async render(el, params) {
+    const tab = params.tab || (BOOT.pending ? 'pending' : 'active');
+    el.innerHTML = pageHead('직원 관리', '가입 승인, 역할 변경, 퇴사 처리를 합니다. 퇴사 처리해도 기록은 남아요.',
+      `<button class="btn primary" id="addUser">${icon('plus', 16)} 직접 등록</button>`) +
+      `<div class="tabs" id="staffTabs"></div><div class="card" id="staffBox"><div style="padding:20px">${skeleton(5)}</div></div>`;
+    let data = null;
+
+    const load = async () => {
+      try {
+        data = await call('admin.users');
+        if (data.pending.length !== BOOT.pending) App.setPending(data.pending.length);
+        draw();
+      } catch (e) { fail(e); }
+    };
+    const draw = () => {
+      const active = data.staff.filter(s => s.status === '활성');
+      const inactive = data.staff.filter(s => s.status !== '활성');
+      $('#staffTabs', el).innerHTML = [
+        ['pending', '승인 대기', data.pending.length],
+        ['active', '활성 직원', 0, active.length],
+        ['inactive', '비활성', 0, inactive.length]
+      ].map(([k, label, badge, n]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${label}${n != null ? ` <span class="muted">${n}</span>` : ''}${badge ? `<span class="badge">${badge}</span>` : ''}</button>`).join('');
+      $$('[data-tab]', el).forEach(b => b.onclick = () => App.go('admin.staff', { tab: b.dataset.tab }));
+      const box = $('#staffBox', el);
+      if (tab === 'pending') drawPending(box, data.pending, load);
+      else if (tab === 'active') drawActive(box, active, load);
+      else drawInactive(box, inactive, load);
+    };
+    $('#addUser', el).onclick = () => userModal({ mode: 'add' }, load);
+    load();
+  }
+};
+
+function teamLabel(t) { return t === 'SNS' ? 'SNS팀' : t === 'PROD' ? '제작팀' : '-'; }
+
+function drawPending(box, list, reload) {
+  if (!list.length) { box.innerHTML = `<div class="empty"><div class="big">✅</div>승인 대기 중인 신청이 없습니다.</div>`; return; }
+  box.innerHTML = `<div class="table-wrap"><table class="table">
+    <thead><tr><th>이름</th><th>이메일</th><th>희망 팀</th><th>신청일시</th><th></th></tr></thead>
+    <tbody>${list.map(r => `<tr>
+      <td><b>${esc(r.name)}</b></td><td>${esc(r.email)}</td><td>${esc(teamLabel(r.team))}</td><td class="sub">${esc(r.at)}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn sm primary" data-approve="${esc(r.id)}">승인</button>
+        <button class="btn sm danger" data-reject="${esc(r.id)}">거절</button></td></tr>`).join('')}</tbody></table></div>`;
+  $$('[data-approve]', box).forEach(b => b.onclick = () => {
+    const r = list.find(x => x.id === b.dataset.approve);
+    userModal({ mode: 'approve', requestId: r.id, name: r.name, email: r.email, team: r.team, roles: ['staff'] }, reload);
+  });
+  $$('[data-reject]', box).forEach(b => b.onclick = () => {
+    const r = list.find(x => x.id === b.dataset.reject);
+    openModal({
+      title: '가입 신청 거절', danger: true, okText: '거절',
+      body: `<p><b>${esc(r.name)}</b> (${esc(r.email)}) 님의 신청을 거절할까요?</p>`,
+      async onOk() { await call('admin.reject', { requestId: r.id }); toast('거절했습니다.'); reload(); }
+    });
+  });
+}
+
+function drawActive(box, list, reload) {
+  if (!list.length) { box.innerHTML = `<div class="empty">활성 직원이 없습니다.</div>`; return; }
+  box.innerHTML = `<div class="table-wrap"><table class="table">
+    <thead><tr><th>이름</th><th>팀</th><th>역할</th><th>PIN</th><th>가입일</th><th></th></tr></thead>
+    <tbody>${list.map(u => `<tr>
+      <td><div class="row">${avatar(u, 'sm')}<b>${esc(u.name)}</b></div>${u.email ? `<div class="muted" style="font-size:12px;margin-left:34px">${esc(u.email)}</div>` : ''}</td>
+      <td>${esc(teamLabel(u.team))}</td><td>${roleTags(u.roles)}</td>
+      <td>${u.hasPin ? '<span class="pill ok">설정됨</span>' : '<span class="pill warn">없음</span>'}</td>
+      <td class="sub">${esc(u.joined || '')}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-edit="${esc(u.id)}">수정</button>
+        <button class="btn sm" data-pin="${esc(u.id)}">PIN 초기화</button>
+        ${u.id !== BOOT.me.id ? `<button class="btn sm danger" data-off="${esc(u.id)}">퇴사·비활성</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  $$('[data-pin]', box).forEach(b => b.onclick = () => pinModal(list.find(x => x.id === b.dataset.pin), reload));
+  $$('[data-edit]', box).forEach(b => b.onclick = () => {
+    const u = list.find(x => x.id === b.dataset.edit);
+    userModal(Object.assign({ mode: 'edit' }, u), reload);
+  });
+  $$('[data-off]', box).forEach(b => b.onclick = () => {
+    const u = list.find(x => x.id === b.dataset.off);
+    const others = list.filter(x => x.id !== u.id && x.team === 'SNS' && x.roles.indexOf('staff') >= 0);
+    openModal({
+      title: '퇴사·비활성 처리', danger: true, okText: '비활성 처리',
+      body: `<p><b>${esc(u.name)}</b> 님을 비활성 처리합니다.</p>
+        <ul class="sub" style="padding-left:18px;margin:8px 0 16px">
+          <li>로그인 화면에서 이름이 사라지고 로그인할 수 없습니다.</li>
+          <li>지금까지의 업무·목표·코멘트 기록은 그대로 남습니다.</li>
+          <li>나중에 비활성 탭에서 다시 활성화할 수 있어요.</li></ul>
+        ${u.team === 'SNS' ? `<div class="field"><label>담당 업체 인계 (이번 달 이후 SNS 월 목표)</label>
+          <select class="input" name="to"><option value="">인계하지 않음</option>
+          ${others.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select></div>` : ''}`,
+      async onOk(f) {
+        const r = await call('admin.deactivate', { id: u.id, transferTo: f.to ? f.to.value : '' });
+        toast(r.moved ? `비활성 처리했고 목표 ${r.moved}건을 인계했습니다.` : '비활성 처리했습니다.');
+        if (r.warning) toast(r.warning, true);
+        reload();
+      }
+    });
+  });
+}
+
+function drawInactive(box, list, reload) {
+  if (!list.length) { box.innerHTML = `<div class="empty">비활성 직원이 없습니다.</div>`; return; }
+  box.innerHTML = `<div class="table-wrap"><table class="table">
+    <thead><tr><th>이름</th><th>팀</th><th>퇴사일</th><th></th></tr></thead>
+    <tbody>${list.map(u => `<tr>
+      <td><div class="row">${avatar(u, 'sm')}<b>${esc(u.name)}</b></div></td>
+      <td>${esc(teamLabel(u.team))}</td><td class="sub">${esc(u.left || '')}</td>
+      <td style="text-align:right"><button class="btn sm" data-on="${esc(u.id)}">다시 활성화</button></td></tr>`).join('')}</tbody></table></div>`;
+  $$('[data-on]', box).forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const u = list.find(x => x.id === b.dataset.on);
+      const r = await call('admin.reactivate', { id: u.id });
+      toast('다시 활성화했습니다.');
+      if (r.needPin) pinModal(u, reload); else reload();
+    } catch (e) { fail(e); b.disabled = false; }
+  });
+}
+
+/** 관리자가 새 PIN 지정 (PIN 분실·재입사) */
+function pinModal(u, reload) {
+  openModal({
+    title: `${u.name} PIN 설정`,
+    okText: 'PIN 저장',
+    body: `<p class="sub" style="margin:0 0 14px">새 PIN을 정해 본인에게 알려주세요. 로그인 후 상단 이름을 눌러 직접 바꿀 수 있어요.</p>
+      <div class="field"><label>새 PIN (숫자 4~8자리)</label><input class="input" name="pin" inputmode="numeric" maxlength="8" required></div>`,
+    async onOk(f) {
+      await call('admin.resetPin', { id: u.id, pin: f.pin.value });
+      toast('PIN을 설정했습니다.');
+      reload();
+    }
+  });
+}
+
+/** 승인 / 직접 등록 / 수정 공용 모달 */
+function userModal(u, reload) {
+  const titles = { approve: '가입 승인', add: '직원 직접 등록', edit: '직원 정보 수정' };
+  const roles = u.roles || ['staff'];
+  openModal({
+    title: titles[u.mode],
+    okText: u.mode === 'approve' ? '승인' : '저장',
+    body: `
+      <div class="field"><label>이름 (로그인 화면에 보이는 이름)</label><input class="input" name="name" value="${esc(u.name || '')}" required></div>
+      ${u.mode === 'add' ? `<div class="field"><label>처음 PIN (숫자 4~8자리, 본인에게 전달)</label><input class="input" name="pin" inputmode="numeric" maxlength="8" required></div>` : ''}
+      <div class="field"><label>이메일 (선택 · 기록용)</label><input class="input" name="email" type="email" value="${esc(u.email || '')}" placeholder="name@gmail.com"></div>
+      <div class="field"><label>팀</label><select class="input" name="team">
+        ${TEAM_OPTS.map(([v, l]) => `<option value="${v}" ${(u.team || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label>역할</label><div>
+        ${ROLE_OPTS.map(([v, l]) => `<label class="check"><input type="checkbox" name="role" value="${v}" ${roles.indexOf(v) >= 0 ? 'checked' : ''}> ${l}</label>`).join('')}
+      </div><span class="muted" style="font-size:12px">대표: 업무 입력 없이 보기·피드백·갱신 결정 · 관리자: 직원·설정 관리</span></div>
+      ${u.mode === 'edit' ? `<div class="field"><label>아바타 색</label><div class="row wrap" id="colorPick">
+        ${COLORS.map(c => `<span class="color-dot ${u.color === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></span>`).join('')}
+        </div><input type="hidden" name="color" value="${esc(u.color || '')}"></div>` : ''}`,
+    onOpen(f) {
+      $$('#colorPick .color-dot', f).forEach(d => d.onclick = () => {
+        $$('#colorPick .color-dot', f).forEach(x => x.classList.remove('on'));
+        d.classList.add('on');
+        f.color.value = d.dataset.c;
+      });
+    },
+    async onOk(f) {
+      const p = {
+        name: f.name.value, team: f.team.value, email: f.email.value,
+        roles: $$('input[name=role]:checked', f).map(x => x.value)
+      };
+      if (u.mode === 'approve') await call('admin.approve', Object.assign(p, { requestId: u.requestId }));
+      else if (u.mode === 'add') await call('admin.addUser', Object.assign(p, { pin: f.pin.value }));
+      else await call('admin.updateUser', Object.assign(p, { id: u.id, color: f.color.value }));
+      toast(u.mode === 'approve' ? '승인했습니다. 이제 로그인 화면에 이름이 보여요.' : '저장했습니다.');
+      reload();
+    }
+  });
+}
+
+/* ===== 관리 > 기본 설정 ===== */
+PAGES['admin.settings'] = {
+  title: '기본 설정',
+  roles: ['admin'],
+  async render(el) {
+    el.innerHTML = pageHead('기본 설정') + `<div id="setBox">${skeleton(6)}</div>`;
+    let s;
+    try { s = await call('admin.settings'); } catch (e) { return fail(e); }
+    const box = $('#setBox', el);
+    const typeEditor = (key, list) => `
+      <div id="types-${key}">${list.map((t, i) => `<span class="type-chip"><i style="background:${esc(t.color)}"></i>${esc(t.name)} <span class="muted">${esc(t.short)}</span>
+        <button type="button" data-del="${i}" aria-label="삭제">${icon('x', 14)}</button></span>`).join('')}</div>
+      <div class="row wrap" style="margin-top:8px">
+        <input class="input" style="width:140px" placeholder="유형 이름" data-new-name>
+        <input class="input" style="width:90px" placeholder="약어" data-new-short>
+        <input type="color" value="#8A94A6" data-new-color style="width:40px;height:38px;border:0;background:none">
+        <button class="btn sm" data-add>${icon('plus', 14)} 추가</button>
+      </div>`;
+    const state = { SNS_TYPES: s.SNS_TYPES.slice() };
+
+    const siteUrl = window.API_URL ? location.origin + location.pathname : s.siteUrl;
+    box.innerHTML = `<div class="settings">
+      <div class="card pad">
+        <h3>대표님 메일</h3>
+        <div class="row" style="margin-top:12px"><input class="input grow" id="ceoEmail" type="email" value="${esc(s.CEO_EMAIL)}" placeholder="이메일 주소">
+          <button class="btn primary" id="saveCeo">저장</button></div>
+      </div>
+      <div class="card pad">
+        <h3>휴무일 추가</h3>
+        <div class="row" style="margin-top:12px"><input class="input" type="date" id="holDate" style="width:160px">
+          <input class="input grow" id="holName" placeholder="이름"><button class="btn primary" id="addHol">추가</button></div>
+        <div class="hol-list" id="holList"></div>
+      </div>
+      <div class="card pad" data-type-card="SNS_TYPES">
+        <h3>SNS팀 업무 유형</h3>
+        <div data-editor style="margin-top:12px"></div>
+        <div style="text-align:right;margin-top:12px"><button class="btn primary" data-save>저장</button></div>
+      </div>
+      <div class="card pad">
+        <h3>시스템 정보</h3>
+        <table class="table kv" style="margin-top:8px"><tbody>
+          <tr><th>사이트 주소</th><td class="ell"><code>${esc(siteUrl)}</code></td>
+            <td class="r"><button class="btn sm" data-copy="${esc(siteUrl)}">${icon('copy', 14)} 복사</button></td></tr>
+          <tr><th>업무보드 DB</th><td><a href="${esc(s.dbUrl)}" target="_blank">시트 열기 ${icon('ext', 13)}</a></td><td></td></tr>
+          <tr><th>홈페이지 관리 시트</th><td><input class="input sm" id="ledgerId" value="${esc(s.PROD_LEDGER_SHEET_ID)}" placeholder="시트 ID"></td>
+            <td class="r"><button class="btn sm" id="saveLedger">저장</button></td></tr>
+          <tr><th>DB 점검</th><td class="muted">빠진 탭·칸 추가</td>
+            <td class="r"><button class="btn sm" id="ensure">실행</button></td></tr>
+        </tbody></table>
+      </div></div>`;
+
+    const save = async (patch, msg) => {
+      try { s = await call('admin.saveSettings', patch); toast(msg || '저장했어요.'); return true; } catch (e) { fail(e); return false; }
+    };
+    $('#saveCeo', box).onclick = () => save({ CEO_EMAIL: $('#ceoEmail', box).value });
+    const drawHol = () => {
+      const list = (s.HOLIDAYS || []).slice().sort();
+      $('#holList', box).innerHTML = list.length ? list.map((h, i) => `<div class="hol-row"><span class="num">${esc(h.slice(0, 10))}</span><span class="grow">${esc(h.slice(10).trim() || '휴무')}</span>
+        <button type="button" class="icon-btn sm danger" data-holdel="${esc(h)}" aria-label="삭제">${icon('x', 15)}</button></div>`).join('') : '';
+      $$('[data-holdel]', box).forEach(b => b.onclick = async () => {
+        if (await save({ HOLIDAYS: (s.HOLIDAYS || []).filter(x => x !== b.dataset.holdel) }, '삭제했어요.')) drawHol();
+      });
+    };
+    drawHol();
+    $('#addHol', box).onclick = async () => {
+      const d = $('#holDate', box).value, n = $('#holName', box).value.trim();
+      if (!d) return toast('날짜를 고르세요.', true);
+      const rest = (s.HOLIDAYS || []).filter(x => x.slice(0, 10) !== d);
+      if (await save({ HOLIDAYS: rest.concat([n ? d + ' ' + n : d]) }, '추가했어요.')) {
+        $('#holDate', box).value = ''; $('#holName', box).value = '';
+        BOOT.settings.holidayNames = Object.assign(BOOT.settings.holidayNames || {}, { [d]: n || '휴무' });
+        drawHol();
+      }
+    };
+    $('#saveLedger', box).onclick = () => save({ PROD_LEDGER_SHEET_ID: $('#ledgerId', box).value });
+    $('#ensure', box).onclick = async e => {
+      e.target.disabled = true;
+      try { await call('admin.ensureSchema'); toast('DB 구조 점검을 마쳤습니다.'); } catch (err) { fail(err); }
+      e.target.disabled = false;
+    };
+    $$('[data-copy]', box).forEach(b => b.onclick = () => {
+      navigator.clipboard.writeText(b.dataset.copy).then(() => toast('복사했습니다.'), () => toast('복사하지 못했습니다. 직접 선택해 복사해주세요.', true));
+    });
+
+    $$('[data-type-card]', box).forEach(card => {
+      const key = card.dataset.typeCard;
+      const redraw = () => {
+        $('[data-editor]', card).innerHTML = typeEditor(key, state[key]);
+        $$('[data-del]', card).forEach(b => b.onclick = () => { state[key].splice(+b.dataset.del, 1); redraw(); });
+        $('[data-add]', card).onclick = () => {
+          const name = $('[data-new-name]', card).value.trim();
+          if (!name) return toast('유형 이름을 입력하세요.', true);
+          state[key].push({ name, short: $('[data-new-short]', card).value.trim() || name.slice(0, 1), color: $('[data-new-color]', card).value });
+          redraw();
+        };
+      };
+      redraw();
+      $('[data-save]', card).onclick = async () => {
+        if (await save({ [key]: state[key] })) {
+          BOOT.settings.types[key === 'SNS_TYPES' ? 'SNS' : 'PROD'] = state[key].slice();
+        }
+      };
+    });
+  }
+};
+</script>
+
+  <script>
+/* ===== 팀 선택 ===== */
+PAGES.select = {
+  title: '팀 선택',
+  render(el) {
+    const members = t => BOOT.staff.filter(s => s.team === t && s.roles.indexOf('staff') >= 0);
+    const card = (t, ico, color, bg, desc) => {
+      const m = members(t);
+      return `<button class="team-card" data-pick="${t}">
+        <div class="ico" style="background:${bg};color:${color}">${icon(ico, 26)}</div>
+        <h2>${esc(BOOT.teams[t])}</h2>
+        <p>${esc(desc)}</p>
+        <div class="row"><div class="avatars">${m.slice(0, 6).map(u => avatar(u, 'sm')).join('')}</div>
+          <span class="sub">${m.length}명</span></div>
+      </button>`;
+    };
+    el.innerHTML = `<div class="team-select">
+      <h1>안녕하세요, ${esc(BOOT.me.name)}님 👋</h1>
+      <p class="sub" style="margin-top:6px">팀을 선택하세요.</p>
+      <div class="team-cards">
+        ${card('SNS', 'sns', '#E1306C', '#FDEBF2', '블로그 · 인스타 · 쇼츠')}
+        ${card('PROD', 'prod', '#F2994A', '#FFF1E6', '홈페이지 제작 · 갱신 · 정기결제')}
+      </div></div>`;
+    $$('[data-pick]', el).forEach(b => b.onclick = () => App.switchTeam(b.dataset.pick));
+  }
+};
+
+/* ===== 대표 홈 ===== */
+PAGES.ceo = {
+  title: '대표 홈',
+  roles: ['ceo'],
+  render(el, params) {
+    const tab = params.tab || 'SNS';
+    el.innerHTML = pageHead('대표 홈', `${BOOT.today} · 두 팀 현황을 한 화면에서 확인하고 피드백을 남깁니다`) + `
+      <div class="tabs">
+        <button class="${tab === 'SNS' ? 'on' : ''}" data-tab="SNS">SNS팀 오늘</button>
+        <button class="${tab === 'PROD' ? 'on' : ''}" data-tab="PROD">제작팀 오늘</button>
+      </div>
+      <div id="ceoBody"></div>`;
+    if (tab === 'SNS') PAGES['sns.today'].render($('#ceoBody', el), { date: params.date });
+    else PAGES['prod.today'].render($('#ceoBody', el), params);
+    $$('[data-tab]', el).forEach(b => b.onclick = () => App.go('ceo', { tab: b.dataset.tab }));
+  }
+};
+
+/* ===== 업체 ===== */
+PAGES.clients = {
+  title: '업체',
+  async render(el) {
+    el.innerHTML = pageHead('업체', 'SNS·제작 업무에서 자동완성되는 업체 목록입니다',
+      has('admin') ? `<button class="btn primary" id="addClient">${icon('plus', 16)} 업체 추가</button>` : '') +
+      `<div class="card" id="clientBox"><div style="padding:20px">${skeleton(5)}</div></div>`;
+    if (has('admin')) $('#addClient', el).onclick = () => clientModal(null, draw);
+    async function draw() {
+      try {
+        const list = await call('clients.list');
+        drawClients($('#clientBox', el), list, draw);
+      } catch (e) { fail(e); }
+    }
+    draw();
+  }
+};
+
+function drawClients(box, list, reload) {
+  if (!list.length) {
+    box.innerHTML = `<div class="empty"><div class="big">🏢</div>등록된 업체가 없습니다.<br>7단계 데이터 이전 때 기존 시트의 업체가 자동으로 들어옵니다.</div>`;
+    return;
+  }
+  const teamName = t => t === 'SNS' ? 'SNS팀' : t === 'PROD' ? '제작팀' : '공통';
+  box.innerHTML = `<div class="table-wrap"><table class="table">
+    <thead><tr><th>업체명</th><th>팀</th><th>진행구분</th><th>상태</th><th>메모</th>${has('admin') ? '<th></th>' : ''}</tr></thead>
+    <tbody>${list.map(c => `<tr>
+      <td><b>${esc(c.name)}</b></td><td>${esc(teamName(c.team))}</td><td>${esc(c.mode || '-')}</td>
+      <td>${c.active ? '<span class="pill ok">활성</span>' : '<span class="pill">비활성</span>'}</td>
+      <td class="sub">${esc(c.memo || '')}</td>
+      ${has('admin') ? `<td style="text-align:right"><button class="btn sm" data-edit="${esc(c.id)}">수정</button></td>` : ''}
+    </tr>`).join('')}</tbody></table></div>`;
+  $$('[data-edit]', box).forEach(b => b.onclick = () => clientModal(list.find(c => c.id === b.dataset.edit), reload));
+}
+
+function clientModal(c, reload) {
+  c = c || { team: '공통', mode: '단독', active: true };
+  openModal({
+    title: c.id ? '업체 수정' : '업체 추가',
+    body: `
+      <div class="field"><label>업체명</label><input class="input" name="name" value="${esc(c.name || '')}" required></div>
+      <div class="row" style="gap:12px">
+        <div class="field grow"><label>팀</label><select class="input" name="team">
+          ${['공통', 'SNS', 'PROD'].map(t => `<option value="${t}" ${c.team === t ? 'selected' : ''}>${t === 'SNS' ? 'SNS팀' : t === 'PROD' ? '제작팀' : '공통'}</option>`).join('')}
+        </select></div>
+        <div class="field grow"><label>진행구분</label><select class="input" name="mode">
+          ${['단독', '공동'].map(m => `<option ${c.mode === m ? 'selected' : ''}>${m}</option>`).join('')}
+        </select></div>
+      </div>
+      <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(c.memo || '')}"></div>
+      <label class="check"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> 활성</label>`,
+    async onOk(f) {
+      await call('clients.save', { id: c.id, name: f.name.value, team: f.team.value, mode: f.mode.value, memo: f.memo.value, active: f.active.checked });
+      toast('저장했습니다.');
+      reload();
+    }
+  });
+}
+
+/* ===== 준비 중 페이지 (다음 단계에서 교체) ===== */
+[
+  ['sns.today', '오늘 한눈에', '2단계', 'SNS팀 담당자별 오늘 업무를 카드로 보고, 빠르게 입력·체크해요.'],
+  ['sns.week', '주간 보드', '2단계', '담당자 × 월~금 보드. 기존 주간 업무일지와 같은 모양이에요.'],
+  ['sns.goals', '월간 목표', '3단계', '업체별 월 목표·완료·잔여·달성률을 자동으로 계산해요.'],
+  ['sns.person', '담당자', '3단계', '한 사람의 월간 달력과 업체별 진도, 받은 피드백을 봐요.'],
+  ['prod.today', '오늘 한눈에', '4단계', '제작팀 담당자별 오늘 업무와 진행 중 프로젝트를 봐요.'],
+  ['prod.calendar', '업무 달력', '4단계', '기존 개인 월 달력 업무일지를 대체해요.'],
+  ['prod.projects', '프로젝트', '4단계', '리뉴얼 같은 긴 작업을 단계별 보드로 관리해요.'],
+  ['prod.homepage', '홈페이지 갱신', '5단계', ''],
+  ['prod.payments', '정기결제', '5단계', '구독 서비스 결제일과 금액을 관리해요.']
+].forEach(([key, title, step, desc]) => {
+  if (PAGES[key]) return;
+  PAGES[key] = {
+    title,
+    render(el) { el.innerHTML = pageHead(title) + soon(title, step, desc); }
+  };
+});
+</script>
+
+  <script>App.start();</script>
+</body>
+</html>
