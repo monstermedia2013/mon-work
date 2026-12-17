@@ -557,6 +557,18 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .adj-hist{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
 .adj-hist>div{display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 8px;background:#F7F8FA;border-radius:8px}
 .adj-hist .when{color:var(--muted);font-size:12px;width:78px;flex:none}
+.ci-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;margin-top:16px}
+@media (max-width:1100px){.ci-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.ci-grid{grid-template-columns:1fr}}
+.ci-card{padding:18px;display:flex;flex-direction:column;gap:10px;min-height:190px}
+.ci-head{display:flex;align-items:center;gap:8px}
+.ci-head h3{margin:0;font-size:16px;flex:1;min-width:0}
+.ci-line{display:flex;gap:10px;align-items:flex-start;font-size:13.5px}
+.ci-line .k{flex:none;width:56px;color:var(--muted);font-size:12.5px;padding-top:3px}
+.ci-line .pchips{flex:1;min-width:0}
+.ci-foot{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line2)}
+.ci-endlist{display:flex;flex-direction:column;gap:6px}
+.ci-endlist .chk{display:flex;align-items:center;gap:8px;font-size:14px}
 </style>
 
 </head>
@@ -2866,36 +2878,84 @@ PAGES.clients = {
   title: '업체정보',
   render(el) {
     let list = [], projs = [];
-    const st = { q: '', only: false };
+    const st = { q: '', only: true };
     const w = Proj.canEdit();
+    const dot = d => d ? d.slice(0, 10).replace(/-/g, '.') : '';
     el.innerHTML = `<div class="page-head"><div><h1>업체정보</h1></div>
         ${w ? `<button class="btn primary" id="ciAdd">${icon('plus', 16)} 등록</button>` : ''}</div>
       <div class="card hp-ctrl">
-        <div class="seg" id="ciView"><button data-v="all" class="on">전체</button><button data-v="on">진행 중 업체</button></div>
-        <span class="grow"></span><input class="input sm" id="ciQ" placeholder="업체명·내용 검색" style="width:220px"></div>
-      <div class="card table-wrap"><div id="ciList">${skeleton(8)}</div></div>`;
+        <div class="seg" id="ciView"><button data-v="on" class="on">진행 중</button><button data-v="all">전체</button></div>
+        <span class="grow"></span><input class="input sm" id="ciQ" placeholder="업체명·담당자·내용 검색" style="width:240px"></div>
+      <div id="ciList" class="ci-grid">${[1, 2, 3].map(() => `<div class="card pad">${skeleton(4)}</div>`).join('')}</div>`;
     if (w) $('#ciAdd', el).onclick = () => ClientInfo.edit(null, load);
     $$('#ciView [data-v]', el).forEach(b => b.onclick = () => { st.only = b.dataset.v === 'on'; $$('#ciView [data-v]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
     $('#ciQ', el).oninput = e => { st.q = e.target.value.trim().toLowerCase(); draw(); };
+
+    /** 업체별 계약 요약 */
+    const summary = name => {
+      const mine = projs.filter(x => x.client === name);
+      const on = mine.filter(x => x.status === '진행중').sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
+      const shown = on.length ? on : mine.slice().sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
+      const starts = mine.map(x => x.start).filter(Boolean).sort();
+      const ends = mine.map(x => x.end).filter(Boolean).sort();
+      const owners = Array.from(new Set(shown.map(x => x.owner).filter(Boolean)));
+      return { mine, on, shown, owners, start: starts[0] || '', end: on.length ? '' : (ends[ends.length - 1] || '') };
+    };
+
     const draw = () => {
-      const act = projs.filter(x => x.status === '진행중');
-      const rows = list.filter(c => {
-        if (st.only && !act.some(x => x.client === c.name)) return false;
-        return !st.q || c.name.toLowerCase().includes(st.q) || c.preview.toLowerCase().includes(st.q);
+      const rows = list.map(c => Object.assign({}, c, { s: summary(c.name) })).filter(c => {
+        if (st.only && !c.s.on.length) return false;
+        if (!st.q) return true;
+        return c.name.toLowerCase().includes(st.q) || c.preview.toLowerCase().includes(st.q) || c.s.owners.some(o => o.toLowerCase().includes(st.q));
       });
       const box = $('#ciList', el);
-      if (!rows.length) { box.innerHTML = `<div class="empty"><div class="big">🏢</div>조건에 맞는 업체가 없어요.</div>`; return; }
-      box.innerHTML = `<table class="table hp-table"><colgroup><col style="width:210px"><col style="width:300px"><col><col style="width:110px"></colgroup>
-        <thead><tr><th>업체명</th><th>진행 중 계약</th><th>정보</th><th class="c">수정일</th></tr></thead>
-        <tbody>${rows.map(c => {
-          const mine = act.filter(x => x.client === c.name).sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
-          return `<tr><td><button class="linkbtn" data-ci="${esc(c.id)}">${esc(c.name)}</button></td>
-            <td>${mine.length ? `<div class="pchips">${mine.map(x => x.kind === 'HP' ? `<span class="pchip hp">${icon('globe', 13)} 홈페이지</span>` : `<span class="pchip">${Types.badge('SNS', x.item)} ${esc(x.item)}</span>`).join('')}</div>` : '<span class="muted">-</span>'}</td>
-            <td class="ell sub">${c.hasInfo ? esc(c.preview) : '<span class="muted">-</span>'}</td>
-            <td class="c num sub">${esc(c.updatedAt ? c.updatedAt.slice(2, 10).replace(/-/g, '.') : '')}</td></tr>`;
-        }).join('')}</tbody></table>`;
-      $$('[data-ci]', box).forEach(b => b.onclick = () => ClientInfo.open(b.dataset.ci, load));
+      if (!rows.length) { box.innerHTML = `<div class="card empty" style="grid-column:1/-1"><div class="big">🏢</div>${st.only ? '진행 중인 계약이 있는 업체가 없어요.' : '조건에 맞는 업체가 없어요.'}</div>`; return; }
+      box.innerHTML = rows.map(c => {
+        const s = c.s;
+        const state = s.on.length ? '<span class="pill ok">진행중</span>' : s.mine.length ? '<span class="pill">계약종료</span>' : '';
+        return `<div class="card ci-card">
+          <div class="ci-head"><h3 class="ell" title="${esc(c.name)}">${esc(c.name)}</h3>${state}</div>
+          <div class="ci-line"><span class="k">계약</span><div class="pchips">${s.shown.length ? s.shown.map(x => x.kind === 'HP'
+            ? `<span class="pchip hp">${icon('globe', 13)} 홈페이지</span>`
+            : `<span class="pchip">${Types.badge('SNS', x.item)} ${esc(x.item)} <b>${esc(String(x.target))}</b></span>`).join('') : '<span class="muted">계약 없음</span>'}</div></div>
+          <div class="ci-line"><span class="k">담당자</span><span>${s.owners.length ? esc(s.owners.join(', ')) : '<span class="muted">-</span>'}</span></div>
+          <div class="ci-line"><span class="k">계약기간</span><span class="num">${s.start ? `${dot(s.start)} ~ ${s.end ? dot(s.end) : ''}` : '<span class="muted">-</span>'}</span></div>
+          <div class="ci-foot">
+            <button class="btn sm" data-ci="${esc(c.id)}" data-has="${c.hasInfo ? 1 : ''}">${icon('building', 14)} 업체정보${c.hasInfo ? '' : ' <small class="muted">비어있음</small>'}</button>
+            <span class="grow"></span>
+            ${w && s.on.length ? `<button class="btn sm ghost-danger" data-close="${esc(c.name)}">계약종료</button>` : ''}
+          </div></div>`;
+      }).join('');
+      $$('[data-ci]', box).forEach(b => b.onclick = async () => {
+        if (!b.dataset.has && w) {
+          try { ClientInfo.edit(await call('clients.get', { id: b.dataset.ci }), load); } catch (e) { fail(e); }
+        } else ClientInfo.open(b.dataset.ci, load);
+      });
+      $$('[data-close]', box).forEach(b => b.onclick = () => endContract(b.dataset.close));
     };
+
+    /** 계약종료: 진행 중 항목 선택 + 종료일 */
+    const endContract = name => {
+      const on = summary(name).on;
+      openModal({
+        title: `${name} 계약종료`, okText: '종료',
+        body: `<div class="field"><label>종료일</label><input class="input" type="date" name="end" value="${esc(BOOT.today)}" required></div>
+          <div class="field"><label>종료할 항목</label><div class="ci-endlist">${on.map(x => `<label class="chk"><input type="checkbox" name="it" value="${esc(x.id)}" data-kind="${esc(x.kind)}" checked>
+            ${x.kind === 'HP' ? '홈페이지 (납품완료)' : `${esc(x.item)} ${esc(String(x.target))}건`} <span class="muted">· ${esc(x.owner)}</span></label>`).join('')}</div></div>
+          <p class="muted" style="font-size:13px;margin:0">종료일이 지난 달부터 월간 목표에서 빠져요.</p>`,
+        async onOk(f) {
+          const picked = $$('input[name=it]:checked', f);
+          if (!picked.length) throw new Error('종료할 항목을 하나 이상 고르세요.');
+          const sns = picked.filter(i => i.dataset.kind !== 'HP').map(i => i.value);
+          const hp = picked.filter(i => i.dataset.kind === 'HP').map(i => i.value);
+          if (sns.length) await call('proj.status', { ids: sns, status: '계약종료', end: f.end.value });
+          if (hp.length) await call('proj.status', { ids: hp, status: '납품완료', end: f.end.value });
+          toast(`${name} 계약을 ${dot(f.end.value)}로 종료했어요.`);
+          load();
+        }
+      });
+    };
+
     const load = async () => {
       try {
         const [a, b] = await Promise.all([call('clients.infoList'), call('proj.list')]);
