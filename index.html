@@ -2771,7 +2771,8 @@ PAGES.payments = {
 
   <script>
 /* ===== 공통 > 프로젝트(계약) ===== */
-const PROJ_SNS = ['블로그', '인스타', '릴스', '쇼츠', '플레이스', '기타'];
+/** 계약 채널 = 기본 설정의 SNS 업무 유형 (영상은 쇼츠·릴스와 별도 채널) */
+const projSns = () => { const l = Types.list('SNS').map(t => t.name); return l.length ? l : ['블로그', '인스타', '릴스', '쇼츠', '영상', '플레이스', '기타']; };
 const HP_STAGES = ['DB전달', '개설', '진행중', '1차완료', '수정중', '2차완료'];
 
 const Proj = {
@@ -2835,7 +2836,11 @@ const Proj = {
       : '';
     return `<div class="hp-line" data-hp="${esc(x.id)}">${chip}${flag('seo', '검색등록완료')}${flag('mobile', '모바일최적화완료')}${dates}</div>`;
   },
-  itemOrder(x) { return x.kind === 'HP' ? 99 : PROJ_SNS.indexOf(x.item); },
+  /** 이름 바뀐 업체를 화면 목록(자동완성)에도 반영 */
+  renameLocal(from, to) {
+    (BOOT.clients || []).forEach(c => { if (c.name === from) c.name = to; });
+  },
+  itemOrder(x) { return x.kind === 'HP' ? 99 : projSns().indexOf(x.item); },
   chip(x) {
     const off = x.status !== '진행중';
     if (x.kind === 'HP') {
@@ -2865,7 +2870,7 @@ const Proj = {
         <div class="field"><label>계약 내용</label>
           <div class="pk-box">
             <label class="check pk-head"><input type="checkbox" id="pkSns" ${hasSns || isNew ? 'checked' : ''}> <b>SNS</b></label>
-            <div class="pk-rows" id="pkSnsRows">${PROJ_SNS.map(n => {
+            <div class="pk-rows" id="pkSnsRows">${projSns().map(n => {
               const x = sns[n];
               return `<div class="pk-row ${x ? 'on' : ''}" data-item="${esc(n)}" data-id="${esc(x ? x.id : '')}">
                 <label class="check"><input type="checkbox" data-pick ${x ? 'checked' : ''}> ${Types.badge('SNS', n)} ${esc(n)}</label>
@@ -2924,7 +2929,10 @@ const Proj = {
           const x = g.items.find(i => i.id === s.dataset.st);
           if (x && x.status !== s.value && items.some(i => i.id === x.id)) status.push({ id: x.id, status: s.value });
         });
-        await call('proj.save', { groupId: isNew ? '' : g.id, client: f.client.value, start: f.start.value, memo: f.memo.value, items });
+        const newName = f.client.value.trim();
+        if (!isNew && newName && newName !== g.client && !(BOOT.clients || []).some(c => c.name === newName) && !confirm(`업체명을 '${g.client}' → '${newName}'(으)로 바꿀까요?\n이 업체의 지난 업무·목표·프로젝트 기록의 업체명도 함께 바뀌어요.`)) return false;
+        const saved = await call('proj.save', { groupId: isNew ? '' : g.id, client: f.client.value, start: f.start.value, memo: f.memo.value, items });
+        if (saved && saved.renamed !== undefined && !isNew && newName !== g.client) Proj.renameLocal(g.client, newName);
         let applied = 0;
         try {
           for (const s of status) {
@@ -3191,7 +3199,7 @@ PAGES['sns.goals'] = {
               <span class="sub">업체 ${clients.length}곳 · 목표 ${tgt}건 중 ${dn}건 완료</span></div>${ring(dn, tgt, 56)}</div>
             <div class="goal-rows">${clients.map(([c, xs]) => `<div class="goal-row">
               <div class="goal-client">${esc(c)}${xs.some(x => x.status !== '진행중') ? ' <small class="muted">종료</small>' : ''}<small class="gper" title="${xs[0].reportDay ? `보고일 ${xs[0].reportDay}일 기준 목표 기간` : '보고 없음 (25일 기준으로 셈)'}">${esc(Goals.md(xs[0].from))} ~ ${esc(Goals.md(xs[0].to))}</small></div>
-              <div class="goal-cells">${xs.sort((a, b) => PROJ_SNS.indexOf(a.item) - PROJ_SNS.indexOf(b.item)).map(x => {
+              <div class="goal-cells">${xs.sort((a, b) => projSns().indexOf(a.item) - projSns().indexOf(b.item)).map(x => {
                 const t = Types.get('SNS', x.item);
                 const pc = x.target ? Math.min(100, Math.round(x.done / x.target * 100)) : 0;
                 const full = x.target && x.done >= x.target;
@@ -3240,7 +3248,10 @@ const ClientInfo = {
       body: `<div class="field"><label>업체명</label><input class="input" name="name" value="${esc(c.name)}" required></div>
         <div class="field"><label>업체 정보</label><textarea class="input info-edit" name="info" rows="16" placeholder="특징, 이슈, 보유 장비, 강조할 점 등 자유롭게">${esc(c.info)}</textarea></div>`,
       async onOk(f) {
+        const nm = f.name.value.trim();
+        if (!isNew && nm && nm !== c.name && !confirm(`업체명을 '${c.name}' → '${nm}'(으)로 바꿀까요?\n이 업체의 지난 업무·목표·프로젝트 기록의 업체명도 함께 바뀌어요.`)) return false;
         const r = await call('clients.saveInfo', { id: c.id || '', name: f.name.value, info: f.info.value });
+        if (r && r.oldName && r.oldName !== nm) Proj.renameLocal(r.oldName, nm);
 
         if (isNew) BOOT.clients.push({ name: f.name.value.trim(), team: '공통' });
         reload();
@@ -3348,7 +3359,7 @@ PAGES.clients = {
             const e = $('#ceEmpty', f); if (e) e.remove();
             const row = document.createElement('div');
             row.className = 'ci-orow new';
-            row.innerHTML = `<select class="input sm" data-nitem><option value="">채널</option>${['블로그', '인스타', '릴스', '쇼츠', '플레이스', '기타'].map(n => `<option>${n}</option>`).join('')}<option value="HP">홈페이지</option></select>
+            row.innerHTML = `<select class="input sm" data-nitem><option value="">채널</option>${projSns().map(n => `<option>${esc(n)}</option>`).join('')}<option value="HP">홈페이지</option></select>
               <input class="input sm" data-ntarget inputmode="numeric" placeholder="목표" title="월 목표 수량">
               <select class="input sm" data-nowner>${Proj.staffOptions('', 'SNS')}</select>
               <button type="button" class="icon-btn sm" data-ndel title="삭제">${icon('x', 14)}</button>`;
