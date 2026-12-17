@@ -569,6 +569,9 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .ci-foot{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line2)}
 .ci-endlist{display:flex;flex-direction:column;gap:6px}
 .ci-endlist .chk{display:flex;align-items:center;gap:8px;font-size:14px}
+.vo-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.vo-row{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#F7F8FA;border-radius:10px}
+.vo-row .icon-btn[disabled]{opacity:.3}
 </style>
 
 </head>
@@ -1116,6 +1119,51 @@ function canWrite(ownerId) {
   return has('admin') || (has('staff') && String(ownerId) === String(BOOT.me.id));
 }
 
+/** 담당자 표시 순서: 관리자가 정한 순서가 있으면 그 순서, 없으면 본인 먼저 (getId: 항목 → 직원 id) */
+function orderPeople(list, getId) {
+  getId = getId || (x => x.id);
+  const ord = BOOT.viewOrder || [];
+  const idx = id => { const i = ord.indexOf(id); return i < 0 ? 9999 : i; };
+  const base = list.map((x, i) => [x, i]);
+  if (ord.length) base.sort((a, b) => idx(getId(a[0])) - idx(getId(b[0])) || a[1] - b[1]);
+  else base.sort((a, b) => (getId(b[0]) === BOOT.me.id) - (getId(a[0]) === BOOT.me.id) || a[1] - b[1]);
+  return base.map(x => x[0]);
+}
+
+/** 관리자: 담당자 순서 정하기 */
+const ViewOrder = {
+  btn() { return has('admin') ? `<button class="btn" data-vieworder title="담당자 보기 순서">${icon('users', 16)} 순서</button>` : ''; },
+  bind(el) { const b = $('[data-vieworder]', el); if (b) b.onclick = () => this.open(); },
+  open() {
+    const all = BOOT.staff.filter(s => s.roles.indexOf('staff') >= 0).concat((BOOT.former || []));
+    let list = orderPeople(all.slice());
+    if (!(BOOT.viewOrder || []).length) list = all.slice();
+    const row = (s, i) => `<div class="vo-row" data-id="${esc(s.id)}">${avatar(s)}<span class="grow">${esc(s.name)} <small class="muted">${esc(s.team === 'SNS' ? 'SNS팀' : s.team === 'PROD' ? '제작팀' : '')}${s.inactive ? ' · 비활성' : ''}</small></span>
+      <button type="button" class="icon-btn sm" data-up ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button><button type="button" class="icon-btn sm" data-down ${i === list.length - 1 ? 'disabled' : ''} aria-label="아래로">▼</button></div>`;
+    openModal({
+      title: '담당자 보기 순서', okText: '저장',
+      body: `<p class="muted" style="margin:0 0 10px;font-size:13px">내 화면에만 적용돼요. 다른 직원은 본인이 맨 위로 보여요.</p>
+        <div class="vo-list" id="voList"></div>
+        <button type="button" class="btn sm" id="voReset" style="margin-top:10px">기본 순서로</button>`,
+      onOpen(f) {
+        const draw = () => {
+          $('#voList', f).innerHTML = list.map(row).join('');
+          $$('[data-up]', f).forEach(b => b.onclick = () => { const i = list.findIndex(s => s.id === b.closest('.vo-row').dataset.id); [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(); });
+          $$('[data-down]', f).forEach(b => b.onclick = () => { const i = list.findIndex(s => s.id === b.closest('.vo-row').dataset.id); [list[i + 1], list[i]] = [list[i], list[i + 1]]; draw(); });
+        };
+        $('#voReset', f).onclick = () => { list = null; $('#voList', f).innerHTML = '<div class="muted" style="padding:8px">저장하면 기본 순서(본인 먼저)로 돌아가요.</div>'; };
+        draw();
+      },
+      async onOk() {
+        const r = await call('admin.viewOrder', { order: list ? list.map(s => s.id) : [] });
+        BOOT.viewOrder = r.order;
+        toast('담당자 순서를 저장했어요.');
+        setTimeout(() => App.go(App.page, App.params || {}), 0);
+      }
+    });
+  }
+};
+
 function staffOf(team) {
   return BOOT.staff.filter(s => s.team === team && s.roles.indexOf('staff') >= 0);
 }
@@ -1423,9 +1471,7 @@ const Sns = {
     tasks.forEach(t => {
       if (!seen.has(t.ownerId)) { seen.add(t.ownerId); list.push({ id: t.ownerId, name: t.owner, color: '#9AA1AD', inactive: true }); }
     });
-    // 본인을 맨 앞으로
-    list.sort((a, b) => (b.id === BOOT.me.id) - (a.id === BOOT.me.id));
-    return list;
+    return orderPeople(list);
   },
 
   cmtsFor(comments, kind, targetId) {
@@ -1570,13 +1616,13 @@ PAGES['sns.today'] = {
     el.innerHTML = `<div class="page-head"><div><h1>SNS팀 오늘 한눈에</h1>
         ${Sns.dateNav(D.long(date), date !== BOOT.today ? `<button class="btn sm" data-today>오늘</button>` : '')}</div>
       <div class="row wrap"><input type="date" class="input" style="width:150px" id="pick" value="${esc(date)}">
-        <button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button>
+        ${ViewOrder.btn()}<button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button>
         <button class="btn" id="tv">${icon('tv', 16)} 모니터 모드</button></div></div>
       <div id="sum"></div><div class="board" id="board">${[1, 2, 3].map(() => `<div class="card pad">${skeleton(5)}</div>`).join('')}</div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.today', { date: b.dataset.nav === '1' ? D.nextBiz(date) : D.prevBiz(date) }));
     const td = $('[data-today]', el); if (td) td.onclick = () => App.go('sns.today', {});
     $('#pick', el).onchange = e => e.target.value && App.go('sns.today', { date: e.target.value });
-    $('#refresh', el).onclick = () => load();
+    $('#refresh', el).onclick = () => load(); ViewOrder.bind(el);
     $('#tv', el).onclick = () => {
       document.body.classList.toggle('tv');
       toast(document.body.classList.contains('tv') ? '모니터 모드: 5분마다 자동 새로고침해요. 다시 누르면 해제' : '모니터 모드를 껐습니다.');
@@ -1661,13 +1707,13 @@ PAGES['sns.week'] = {
     el.innerHTML = `<div class="page-head"><div><h1>SNS팀 주간 보드</h1>
         ${Sns.dateNav(`${D.label(mon)} ~ ${D.label(fri)}`, mon !== D.monday(BOOT.today) ? `<button class="btn sm" data-thisweek>이번 주</button>` : '')}</div>
       <div class="row wrap">${amStaff ? `<button class="btn" id="copyWeek">지난주 불러오기</button>` : ''}
-        <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+        ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <div class="legend" style="margin-bottom:12px">${Types.list('SNS').map(t => `<span>${Types.badge('SNS', t.name)} ${esc(t.name)}</span>`).join('')}
         <span class="muted">· 업무를 끌어서 다른 날로 옮길 수 있어요</span></div>
       <div class="card week-wrap"><div class="week" id="week">${skeleton(6)}</div></div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.week', { week: D.add(mon, b.dataset.nav === '1' ? 7 : -7) }));
     const tw = $('[data-thisweek]', el); if (tw) tw.onclick = () => App.go('sns.week', {});
-    $('#refresh', el).onclick = () => load();
+    $('#refresh', el).onclick = () => load(); ViewOrder.bind(el);
     const cw = $('#copyWeek', el);
     if (cw) cw.onclick = async () => {
       if (!confirm('지난주 내 업무(업체·유형)를 이번 주 같은 요일에 복사할까요? 완료 체크와 링크는 비워집니다.')) return;
@@ -1758,7 +1804,7 @@ PAGES['sns.person'] = {
   title: '담당자',
   render(el, params) {
     const cur = staffOf('SNS');
-    const people = cur.concat((BOOT.former || []).filter(s => s.team === 'SNS'));
+    const people = orderPeople(cur.concat((BOOT.former || []).filter(s => s.team === 'SNS')));
     const owner = params.owner || (cur.some(s => s.id === BOOT.me.id) ? BOOT.me.id : (people[0] && people[0].id));
     if (!owner) { el.innerHTML = pageHead('담당자') + `<div class="card empty"><div class="big">👥</div>SNS팀 직원이 아직 없어요.</div>`; return; }
     const month = /^\d{4}-\d{2}$/.test(params.month || '') ? params.month : BOOT.today.slice(0, 7);
@@ -1771,14 +1817,14 @@ PAGES['sns.person'] = {
         ${Sns.dateNav(`${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
       <div class="row wrap">${people.length ? `<select class="input" id="ownerSel" style="width:auto" title="담당자 선택">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}${s.inactive ? ' (비활성)' : ''}</option>`).join('')}</select>` : ''}
         <button class="btn" id="copyToday">${icon('copy', 16)} 오늘 업무 복사</button>
-        <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+        ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <div id="pSum"></div>
       <div class="person-grid"><div class="card week-wrap"><div class="pcal" id="pcal">${skeleton(8)}</div></div>
         <div class="card pad" id="pClients">${skeleton(6)}</div></div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.person', { owner, month: mAdd(+b.dataset.nav) }));
     const tm = $('[data-thism]', el); if (tm) tm.onclick = () => App.go('sns.person', { owner });
     const os = $('#ownerSel', el); if (os) os.onchange = e => App.go('sns.person', { owner: e.target.value, month });
-    $('#refresh', el).onclick = () => load();
+    $('#refresh', el).onclick = () => load(); ViewOrder.bind(el);
     $('#copyToday', el).onclick = () => copyText(Report.sns(BOOT.today, ctx.tasks.filter(t => t.date === BOOT.today)), '오늘 업무를 복사했어요.');
 
     const weeks = [];
@@ -1859,8 +1905,7 @@ const Prod = {
     (tasks || []).forEach(t => {
       if (!seen.has(t.ownerId)) { seen.add(t.ownerId); list.push({ id: t.ownerId, name: t.owner, color: '#9AA1AD', inactive: true }); }
     });
-    list.sort((a, b) => (b.id === BOOT.me.id) - (a.id === BOOT.me.id));
-    return list;
+    return orderPeople(list);
   },
 
   allClients() {
@@ -1985,12 +2030,12 @@ PAGES['prod.today'] = {
     el.innerHTML = `<div class="page-head"><div><h1>제작팀 대시보드</h1>
         ${Sns.dateNav(D.long(date), date !== BOOT.today ? `<button class="btn sm" data-today>오늘</button>` : '')}</div>
       <div class="row wrap"><input type="date" class="input" style="width:150px" id="pick" value="${esc(date)}">
-        <button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button></div></div>
+        ${ViewOrder.btn()}<button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button></div></div>
       <div id="hpbar"></div><div id="board"><div class="card pad">${skeleton(6)}</div></div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go(App.page, Object.assign({}, params, { date: b.dataset.nav === '1' ? D.nextBiz(date) : D.prevBiz(date) })));
     const td = $('[data-today]', el); if (td) td.onclick = () => App.go(App.page, Object.assign({}, params, { date: '' }));
     $('#pick', el).onchange = e => e.target.value && App.go(App.page, Object.assign({}, params, { date: e.target.value }));
-    $('#refresh', el).onclick = () => load();
+    $('#refresh', el).onclick = () => load(); ViewOrder.bind(el);
 
     const draw = () => {
       const hb = $('#hpbar', el);
@@ -2086,13 +2131,13 @@ PAGES['prod.calendar'] = {
           <select class="input sm" id="monthSel" style="width:auto;margin-left:6px" title="이전 업무일지 바로가기">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월</option>`).join('')}</select></div></div>
       <div class="row wrap">${people.length > 1 ? `<select class="input" id="ownerSel" style="width:auto">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
         <button class="btn" id="copyToday">${icon('copy', 16)} 오늘 업무 복사</button>
-        <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+        ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       ${w ? '' : `<div class="muted" style="margin-bottom:10px">${esc(ownerObj.name)}님의 달력은 보기와 코멘트만 할 수 있어요.</div>`}
       <div class="card cal-wrap"><div class="cal" id="cal">${skeleton(8)}</div></div>`;
     $$('[data-m]', el).forEach(b => b.onclick = () => App.go('prod.calendar', { owner, month: mAdd(month, +b.dataset.m) }));
     $('#monthSel', el).onchange = e => App.go('prod.calendar', { owner, month: e.target.value });
     const os = $('#ownerSel', el); if (os) os.onchange = e => App.go('prod.calendar', { owner: e.target.value, month });
-    $('#refresh', el).onclick = () => load();
+    $('#refresh', el).onclick = () => load(); ViewOrder.bind(el);
     $('#copyToday', el).onclick = () => copyText(Report.prod(BOOT.today, ctx.tasks.filter(t => !t.weekly && t.start <= BOOT.today && t.end >= BOOT.today)), '오늘 업무를 복사했어요.');
 
     const weeks = [];
@@ -2778,7 +2823,7 @@ PAGES['sns.goals'] = {
     el.innerHTML = `<div class="page-head"><div><h1>SNS팀 월간 목표</h1>
         ${Sns.dateNav(`${y}년 ${m}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
       <div class="row wrap"><button class="btn" id="goProj">${icon('project', 16)} 프로젝트에서 목표 수정</button>
-        <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+        ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <div id="gBody"><div class="card pad">${skeleton(6)}</div></div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.goals', { month: shift(b.dataset.nav === '1' ? 1 : -1) }));
     const tm = $('[data-thism]', el); if (tm) tm.onclick = () => App.go('sns.goals', {});
@@ -2802,7 +2847,7 @@ PAGES['sns.goals'] = {
           }
           owners.get(x.ownerId).items.push(x);
         });
-        const list = Array.from(owners.values()).sort((a, b) => (b.p.id === BOOT.me.id) - (a.p.id === BOOT.me.id));
+        const list = orderPeople(Array.from(owners.values()), o => o.p.id);
         // 진도: 이번 달이면 지난 날짜 비율, 지난 달이면 100%
         box.innerHTML = list.map(({ p, items }) => {
           const tgt = items.reduce((s, x) => s + (x.target || 0), 0);
@@ -2828,7 +2873,7 @@ PAGES['sns.goals'] = {
         $$('[data-adj]', box).forEach(c => c.onclick = () => Goals.adjust(ctx.items.find(x => x.id === c.dataset.adj), month, load));
       } catch (e) { fail(e); }
     };
-    $('#refresh', el).onclick = load;
+    $('#refresh', el).onclick = load; ViewOrder.bind(el);
     load();
   }
 };
