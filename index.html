@@ -544,6 +544,19 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .tdate{color:var(--muted);font-size:11.5px;margin-left:2px}
 .tasks.old .task{background:#FFF7ED}
 .pj-note{font-size:13px;color:var(--text);white-space:pre-line;line-height:1.5}
+.gcell.can{cursor:pointer}
+.gcell.can:hover{border-color:var(--c)}
+.gcell em{position:relative;font-style:normal;font-size:11px;font-weight:800;padding:1px 5px;border-radius:6px}
+.gcell em.up{color:#1E7F4F;background:#E3F5EB}
+.gcell em.down{color:#C0392B;background:#FDECEA}
+.gcell em.hist{color:var(--muted);background:#F1F3F6;font-weight:600}
+.pchip .adj{color:var(--muted);font-size:11px}
+.adj-now{display:flex;gap:10px;margin-bottom:14px}
+.adj-now>div{flex:1;background:#F7F8FA;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.adj-now b{font-size:20px}
+.adj-hist{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+.adj-hist>div{display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 8px;background:#F7F8FA;border-radius:8px}
+.adj-hist .when{color:var(--muted);font-size:12px;width:78px;flex:none}
 </style>
 
 </head>
@@ -2515,7 +2528,7 @@ const Proj = {
     if (x.kind === 'HP') {
       return `<span class="pchip hp ${off ? 'off' : ''} ${this.reportCls(x)}">${icon('globe', 13)} 홈페이지${!off ? ` <small class="st">${esc(x.stage)}</small>` : ''}${x.reportDate && !off ? ` <small class="rd">${esc(this.reportText(x))}</small>` : ''}${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(x.owner)}</small></span>`;
     }
-    return `<span class="pchip ${off ? 'off' : ''}">${Types.badge('SNS', x.item)} ${esc(x.item)} <b>${esc(String(x.target))}</b>${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(x.owner)}</small></span>`;
+    return `<span class="pchip ${off ? 'off' : ''}">${Types.badge('SNS', x.item)} ${esc(x.item)} <b>${esc(String(x.target))}</b>${!off && x.base !== undefined && x.base !== '' && x.target !== x.base ? ` <small class="adj" title="기본 목표 ${esc(String(x.base))} → 이번 달 ${esc(String(x.target))}">기본 ${esc(String(x.base))}</small>` : ''}${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(x.owner)}</small></span>`;
   },
 
   /** 등록·수정 창 */
@@ -2543,7 +2556,7 @@ const Proj = {
               const x = sns[n];
               return `<div class="pk-row ${x ? 'on' : ''}" data-item="${esc(n)}" data-id="${esc(x ? x.id : '')}">
                 <label class="check"><input type="checkbox" data-pick ${x ? 'checked' : ''}> ${Types.badge('SNS', n)} ${esc(n)}</label>
-                <input class="input sm" data-target inputmode="numeric" placeholder="목표수량" value="${esc(x ? String(x.target) : '')}">
+                <input class="input sm" data-target inputmode="numeric" placeholder="기본 목표" title="계약 기본 목표 (월별 조정은 월간 목표에서)" value="${esc(x ? String(x.base !== undefined ? x.base : x.target) : '')}">
                 <select class="input sm" data-owner>${this.staffOptions(x ? x.ownerId : this.defaultOwner('SNS'), 'SNS')}</select>
                 ${stSel(x, ['진행중', '계약종료'])}
               </div>`;
@@ -2713,6 +2726,37 @@ const Goals = {
   }
 };
 
+/** 월 목표 조정 창 */
+Goals.adjust = function (x, month, reload) {
+  if (!x) return;
+  const [y, m] = month.split('-').map(Number);
+  const hist = x.history || [];
+  const w = Proj.canEdit();
+  openModal({
+    title: `${x.client} · ${x.item} ${m}월 목표`, okText: w ? '조정' : '닫기',
+    body: `<div class="adj-now"><div><span class="sub">기본 목표</span><b>${esc(String(x.base))}</b></div>
+        <div><span class="sub">${m}월 목표</span><b>${esc(String(x.target))}</b></div>
+        <div><span class="sub">${m}월 완료</span><b>${x.done}</b></div></div>
+      ${w ? `<div class="row" style="gap:12px;align-items:flex-end">
+        <div class="field" style="width:120px"><label>바꿀 목표</label><input class="input" name="target" inputmode="numeric" value="${esc(String(x.target))}" required></div>
+        <div class="field grow"><label>적용</label><div class="seg" id="adjScope"><button type="button" class="on" data-v="이번달">${m}월만</button><button type="button" data-v="계속">${m}월부터 계속</button></div></div></div>
+      <div class="field"><label>사유</label><input class="input" name="reason" placeholder="예: 대표님 지시 · 이벤트 기간 2건 추가" required maxlength="200"></div>` : ''}
+      <div class="field"><label>변경 이력</label>${hist.length ? `<div class="adj-hist">${hist.map(a => `<div><span class="when">${esc(a.at.slice(5, 16).replace('-', '/'))}</span>
+          <b>${esc(a.month.slice(5).replace(/^0/, ''))}월${a.scope === '계속' ? '~' : ''}</b> ${a.prev === '' ? '' : esc(String(a.prev)) + ' → '}<b>${esc(String(a.target))}</b>
+          <span class="grow">${esc(a.reason)}</span><span class="muted">${esc(a.by)}</span></div>`).join('')}</div>` : '<div class="muted">아직 조정한 적이 없어요. 기본 목표를 쓰고 있어요.</div>'}</div>`,
+    onOpen(dlg) {
+      $$('#adjScope button', dlg).forEach(b => b.onclick = () => $$('#adjScope button', dlg).forEach(o => o.classList.toggle('on', o === b)));
+    },
+    async onOk(f) {
+      if (!w) return;
+      const scope = ($('#adjScope .on', f) || {}).dataset.v || '이번달';
+      await call('proj.goalSet', { id: x.id, month, target: f.target.value.trim(), scope, reason: f.reason.value });
+      toast(`${m}월 목표를 ${f.target.value.trim()}건으로 조정했어요.`);
+      reload();
+    }
+  });
+};
+
 PAGES['sns.goals'] = {
   title: '월간 목표',
   render(el, params) {
@@ -2727,6 +2771,8 @@ PAGES['sns.goals'] = {
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.goals', { month: shift(b.dataset.nav === '1' ? 1 : -1) }));
     const tm = $('[data-thism]', el); if (tm) tm.onclick = () => App.go('sns.goals', {});
     $('#goProj', el).onclick = () => App.go('projects', {});
+    const w = Proj.canEdit();
+    const ctx = { items: [] };
     const load = async () => {
       try {
         const r = await call('proj.goals', { month });
@@ -2735,10 +2781,11 @@ PAGES['sns.goals'] = {
           box.innerHTML = `<div class="card empty"><div class="big">🎯</div>이 달 SNS 목표가 없어요.<br>프로젝트에서 SNS 계약을 등록하면 목표수량이 여기에 들어와요.</div>`;
           return;
         }
+        ctx.items = r.items;
         const owners = new Map();
         r.items.forEach(x => {
           if (!owners.has(x.ownerId)) {
-            const s = BOOT.staff.find(u => u.id === x.ownerId) || { id: x.ownerId, name: x.owner, color: '#9AA1AD' };
+            const s = BOOT.staff.find(u => u.id === x.ownerId) || (BOOT.former || []).find(u => u.id === x.ownerId) || { id: x.ownerId, name: x.owner, color: '#9AA1AD' };
             owners.set(x.ownerId, { p: s, items: [] });
           }
           owners.get(x.ownerId).items.push(x);
@@ -2761,10 +2808,12 @@ PAGES['sns.goals'] = {
                 const pc = x.target ? Math.min(100, Math.round(x.done / x.target * 100)) : 0;
                 const full = x.target && x.done >= x.target;
                 const left = Math.max(0, (x.target || 0) - x.done);
-                return `<div class="gcell ${full ? 'full' : ''}" style="--c:${esc(t.color)}" title="${esc(x.item)} 완료 ${x.done} / 목표 ${x.target}">
-                  <i style="width:${pc}%"></i><span>${esc(x.item)}</span><b>${x.done}/${x.target}</b><small>${full ? '완료' : `남은 ${left}`}</small></div>`;
+                const dl = x.target - (x.base || 0);
+                return `<div class="gcell ${full ? 'full' : ''} ${w ? 'can' : ''}" style="--c:${esc(t.color)}" data-adj="${esc(x.id)}" title="${esc(x.item)} 완료 ${x.done} / 목표 ${x.target}${dl ? ` (기본 ${x.base})` : ''}${w ? ' · 눌러서 목표 조정' : ''}">
+                  <i style="width:${pc}%"></i><span>${esc(x.item)}</span><b>${x.done}/${x.target}</b><small>${full ? '완료' : `남은 ${left}`}</small>${dl ? `<em class="${dl > 0 ? 'up' : 'down'}">${dl > 0 ? '▲' : '▼'}${Math.abs(dl)}</em>` : x.history && x.history.length ? '<em class="hist">이력</em>' : ''}</div>`;
               }).join('')}</div></div>`).join('')}</div></div>`;
         }).join('');
+        $$('[data-adj]', box).forEach(c => c.onclick = () => Goals.adjust(ctx.items.find(x => x.id === c.dataset.adj), month, load));
       } catch (e) { fail(e); }
     };
     $('#refresh', el).onclick = load;
