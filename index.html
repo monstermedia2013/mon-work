@@ -211,7 +211,8 @@ body.tv .task{font-size:15px}
 .wk-cell.over{background:var(--primary-weak);outline:2px dashed var(--primary);outline-offset:-3px}
 .wk-cell .task{padding:5px 4px;min-height:30px;font-size:13px}
 .wk-add{border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:8px;height:28px;margin-top:4px;opacity:0;transition:.1s}
-.wk-cell:hover .wk-add,.wk-add:focus{opacity:1}
+.wk-cell:hover .wk-add,.pcal-cell:hover .wk-add,.wk-add:focus{opacity:1}
+.pcal-cell .wk-add{opacity:.35;margin-top:auto;width:100%}
 .wk-cmt{padding:10px;border-bottom:1px solid var(--line2);cursor:pointer;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
 .wk-cmt:hover{background:#FAFBFC}
 .wk-cmt-item{background:var(--line2);border-radius:8px;padding:6px 8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
@@ -1424,9 +1425,14 @@ const D = {
 };
 
 /* ===== 업무 유형 ===== */
+/** SNS 일반 업무: 유형 약어 없이 쓴 업무 (블로그·인스타 같은 목표에는 안 셈) */
+const SNS_FREE = '일반';
 const Types = {
   list(team) { return (BOOT.settings.types[team] || []); },
-  get(team, name) { return this.list(team).find(t => t.name === name) || { name, short: String(name || '?').slice(0, 1), color: '#8A94A6' }; },
+  get(team, name) {
+    if (team === 'SNS' && name === SNS_FREE) return { name: '일반 업무', short: '일반', color: '#5F6672' };
+    return this.list(team).find(t => t.name === name) || { name, short: String(name || '?').slice(0, 1), color: '#8A94A6' };
+  },
   badge(team, name) {
     const t = this.get(team, name);
     return `<span class="tbadge" style="--c:${esc(t.color)}" title="${esc(t.name)}">${esc(t.short)}</span>`;
@@ -1553,6 +1559,16 @@ const QuickInput = {
       opts = [];
       if (!input.value.trim()) { dd.classList.add('hide'); return; }
       if (!p.type) {
+        const text = input.value.trim();
+        if (team === 'SNS') {
+          opts = [{ type: { name: SNS_FREE }, client: p.query || text, memo: p.memo, newClient: false, free: true }];
+          sel = 0;
+          dd.innerHTML = `<div class="qi-opt on" data-i="0">${Types.badge(team, SNS_FREE)}<span>일반 업무로 추가: <b>${esc(p.query || text)}</b>${p.memo ? ` <span class="muted">· ${esc(p.memo)}</span>` : ''}</span></div>
+            <div class="qi-hint">SNS 업무는 약어로 시작: ${Types.list(team).map(t => `<b>${esc(t.short)}</b>`).join(' ')} · 그냥 쓰면 일반 업무</div>`;
+          dd.classList.remove('hide');
+          $$('.qi-opt', dd).forEach(el => el.onmousedown = e => { e.preventDefault(); submit(); });
+          return;
+        }
         dd.innerHTML = `<div class="qi-hint">유형 약어로 시작하세요: ${Types.list(team).map(t => `<b>${esc(t.short)}</b>`).join(' ')}</div>`;
         dd.classList.remove('hide');
         return;
@@ -1573,7 +1589,7 @@ const QuickInput = {
       if (!o) { render(); return; }
       busy = true; input.disabled = true;
       try {
-        await onSubmit({ type: o.type.name, client: o.client, memo: o.memo, newClient: o.newClient });
+        await onSubmit(Object.assign({ type: o.type.name, client: o.client, memo: o.memo, newClient: o.newClient }, o.free ? { free: true } : {}));
         if (o.newClient && BOOT.clients) BOOT.clients.push({ name: o.client, team });
         input.value = ''; sel = 0; dd.classList.add('hide');
       } catch (e) { fail(e); }
@@ -1877,7 +1893,8 @@ const Sns = {
   },
 
   edit(ctx, t) {
-    const types = Types.list('SNS');
+    const types = Types.list('SNS').concat([{ name: SNS_FREE }]);
+    const isFree = t.type === SNS_FREE;
     const cm = this.cmtsFor(ctx.comments, '업무', t.id);
     openModal({
       title: '업무 수정',
@@ -1885,9 +1902,9 @@ const Sns = {
         <div class="row" style="gap:10px">
           <div class="field grow"><label>날짜</label><input class="input" type="date" name="date" value="${esc(t.date)}"></div>
           <div class="field grow"><label>유형</label><select class="input" name="type">
-            ${types.map(x => `<option ${x.name === t.type ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+            ${types.map(x => `<option value="${esc(x.name)}" ${x.name === t.type ? 'selected' : ''}>${esc(x.name === SNS_FREE ? '일반 업무' : x.name)}</option>`).join('')}</select></div>
         </div>
-        <div class="field"><label>업체</label><input class="input" name="client" list="clientList" value="${esc(t.client)}">
+        <div class="field"><label id="clientLbl">${isFree ? '업무 내용' : '업체'}</label><input class="input" name="client" list="clientList" value="${esc(t.client)}">
           <datalist id="clientList">${clientsFor('SNS').map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
         <div class="field"><label>결과물 링크</label><input class="input" name="link" value="${esc(t.link)}" placeholder="https://"></div>
         <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(t.memo)}"></div>
@@ -1906,10 +1923,11 @@ const Sns = {
           } catch (e) { fail(e); }
         };
         $('#cmtTask', f).onclick = () => { $('#modal').close(); this.thread(ctx, t.id); };
+        f.type.onchange = () => { $('#clientLbl', f).textContent = f.type.value === SNS_FREE ? '업무 내용' : '업체'; };
       },
       async onOk(f) {
         const client = f.client.value.trim();
-        const newClient = client && clientsFor('SNS').indexOf(client) < 0;
+        const newClient = f.type.value !== SNS_FREE && client && clientsFor('SNS').indexOf(client) < 0;
         Object.assign(t, await call('sns.update', { id: t.id, patch: {
           date: f.date.value, type: f.type.value, client, newClient, link: f.link.value, memo: f.memo.value, done: f.done.checked
         } }));
@@ -2091,7 +2109,7 @@ PAGES['sns.week'] = {
         b.replaceWith(inp);
         QuickInput.attach(inp, 'SNS', v => Sns.add(ctx, owner, d, v));
         inp.focus();
-        inp.addEventListener('blur', () => setTimeout(() => { if (!inp.value && document.activeElement !== inp) draw(); }, 200));
+        inp.addEventListener('blur', () => setTimeout(() => { if (inp.isConnected && !inp.value && document.activeElement !== inp) draw(); }, 200));
       });
       if (ctx.focus) { const b = $(`[data-add="${ctx.focus}"]`, week); ctx.focus = null; if (b) b.click(); }
       // 끌어서 옮기기
@@ -2191,7 +2209,7 @@ PAGES['sns.person'] = {
         b.replaceWith(inp);
         QuickInput.attach(inp, 'SNS', v => Sns.add(ctx, owner, d, v));
         inp.focus();
-        inp.addEventListener('blur', () => setTimeout(() => { if (!inp.value && document.activeElement !== inp) draw(); }, 200));
+        inp.addEventListener('blur', () => setTimeout(() => { if (inp.isConnected && !inp.value && document.activeElement !== inp) draw(); }, 200));
       });
       if (ctx.focus) { const b = $(`[data-add="${ctx.focus.split('|')[1]}"]`, cal); ctx.focus = null; if (b) b.click(); }
 
