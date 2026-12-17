@@ -2643,7 +2643,7 @@ const Proj = {
     const chip = w ? `<button type="button" class="pchip hp btnchip ${on ? '' : 'off'}" data-hpst="${esc(x.id)}" title="눌러서 진행 상태 변경">${chipIn}</button>` : `<span class="pchip hp ${on ? '' : 'off'}">${chipIn}</span>`;
     const flag = (k, label) => `<button type="button" class="flag ${x[k] ? 'on' : ''}" ${w && on ? `data-flag="${k}"` : 'disabled'}>${x[k] ? '✓ ' : ''}${label}</button>`;
     const right = on
-      ? `<span class="hp-dates">${x.reportDate && HP_STAGES.indexOf(x.stage) < 3 ? `<span class="hp-due ${this.reportCls(x)}"><b>${esc(this.reportText(x))}</b></span>` : ''}${x.dueDate ? `<span class="hp-due ${this.dueCls(x)}">납품 예정 <b>${esc(this.dueText(x))}</b></span>` : ''}</span>${w ? `<button type="button" class="btn sm" data-hpdone="${esc(x.id)}">납품완료</button>` : ''}`
+      ? `<span class="hp-dates">${x.reportDate && HP_STAGES.indexOf(x.stage) < 3 ? `<span class="hp-due ${this.reportCls(x)}"><b>${esc(this.reportText(x))}</b></span>` : ''}${x.dueDate ? `<span class="hp-due ${this.dueCls(x)}">납품 예정 <b>${esc(this.dueText(x))}</b></span>` : ''}</span>`
       : `<span class="hp-due done">납품 <b>${esc((x.end || '').slice(5).replace('-', '/'))}</b></span>`;
     return `<div class="hp-line" data-hp="${esc(x.id)}">${chip}${flag('seo', '검색등록완료')}${flag('mobile', '모바일최적화완료')}<span class="grow"></span>${right}</div>`;
   },
@@ -2824,30 +2824,30 @@ PAGES.projects = {
       $$('[data-hpst]', box).forEach(b => b.onclick = () => {
         const x = items.find(i => i.id === b.dataset.hpst);
         if (!x) return;
-        const cur = x.status === '진행중' ? x.stage : '';
+        const cur = x.status === '진행중' ? x.stage : x.status;
         openModal({
           title: `${x.client} 홈페이지 진행 상태`, okText: '저장',
-          body: `${x.status !== '진행중' ? `<p class="muted" style="margin:0 0 10px;font-size:13px">지금 ${esc(x.status)} 상태예요. 단계를 고르면 다시 진행 중으로 바뀌어요.</p>` : ''}
-            <div class="hpst-opts">${HP_STAGES.map(o => `<label class="hpst-opt"><input type="radio" name="st" value="${esc(o)}" ${o === cur ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`,
+          body: `<div class="hpst-opts">${HP_STAGES.concat(['납품완료']).map(o => `<label class="hpst-opt ${o === '납품완료' ? 'fin' : ''}"><input type="radio" name="st" value="${esc(o)}" ${o === cur ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>
+            <div class="field" id="hpEndF" style="margin-top:14px;display:${cur === '납품완료' ? 'block' : 'none'}"><label>납품일</label><input class="input" type="date" name="end" value="${esc(x.status === '납품완료' && x.end ? x.end : BOOT.today)}" style="width:180px"></div>`,
+          onOpen(f) {
+            $$('[name=st]', f).forEach(r => r.onchange = () => {
+              $('#hpEndF', f).style.display = f.st.value === '납품완료' ? 'block' : 'none';
+              if (f.st.value === '납품완료') f.end.focus();
+            });
+          },
           async onOk(f) {
             const v = f.st.value;
             if (!v) throw new Error('상태를 선택하세요.');
+            if (v === '납품완료') {
+              if (!f.end.value) throw new Error('납품일을 선택하세요.');
+              items = (await call('proj.status', { ids: [x.id], status: '납품완료', end: f.end.value })).items;
+              draw(); toast(`${x.client}: 납품완료`);
+              return;
+            }
             if (x.status !== '진행중') items = (await call('proj.status', { ids: [x.id], status: '진행중' })).items;
             const y = items.find(i => i.id === x.id);
             if (y && y.stage !== v) Object.assign(y, await call('proj.stage', { id: x.id, stage: v }));
             draw(); toast(`${x.client}: ${v}`);
-          }
-        });
-      });
-      $$('[data-hpdone]', box).forEach(b => b.onclick = () => {
-        const x = items.find(i => i.id === b.dataset.hpdone);
-        if (!x) return;
-        openModal({
-          title: `${x.client} 홈페이지 납품완료`, okText: '납품완료',
-          body: `<div class="field"><label>납품일</label><input class="input" type="date" name="end" value="${esc(BOOT.today)}" required style="width:180px"></div>`,
-          async onOk(f) {
-            items = (await call('proj.status', { ids: [x.id], status: '납품완료', end: f.end.value })).items;
-            draw(); toast('납품완료로 바꿨어요.');
           }
         });
       });
