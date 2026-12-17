@@ -1547,7 +1547,10 @@ const QuickInput = {
     if (!q) return [];
     const toks = query.toLowerCase().split(/\s+/).filter(Boolean);
     const scored = [];
+    // SNS 업무는 묶음 상위 업체 대신 메인·서브에 넣는다
+    const parents = new Set(Object.values(BOOT.clientParent || {}));
     clientsFor(team).forEach((name, idx) => {
+      if (team === 'SNS' && parents.has(name)) return;
       const n = name.replace(/\s+/g, '').toLowerCase();
       let s = -1;
       if (n === q) s = 0; else if (n.startsWith(q)) s = 1; else if (n.indexOf(q) >= 0) s = 2;
@@ -3307,11 +3310,11 @@ PAGES.projects = {
           const multi = g.parts.length > 1 || g.parts[0].client !== g.client;
           const own = g.parts.find(p => p.client === g.client);
           const snsCell = multi
-            ? g.parts.filter(p => p.vis.some(x => x.kind === 'SNS')).map(p => `<div class="pj-sub">${clientSub(p.client) ? `<span class="sub-tag" title="${esc(p.client)}">${esc(clientSub(p.client))}</span>` : '<span class="sub-tag plain">기본</span>'}<div class="pchips">${p.vis.filter(x => x.kind === 'SNS').map(x => Proj.chip(x)).join('')}</div></div>`).join('')
+            ? g.parts.filter(p => p.vis.some(x => x.kind === 'SNS')).map(p => `<div class="pj-sub">${clientSub(p.client) ? `<span class="sub-tag" title="${esc(p.client)}">${esc(clientSub(p.client))}</span>` : ''}<div class="pchips">${p.vis.filter(x => x.kind === 'SNS').map(x => Proj.chip(x)).join('')}</div></div>`).join('')
             : (g.vis.some(x => x.kind === 'SNS') ? `<div class="pchips">${g.vis.filter(x => x.kind === 'SNS').map(x => Proj.chip(x)).join('')}</div>` : '');
           const nameCell = multi
             ? `<span class="row" style="gap:4px">${own && w ? `<button class="linkbtn" data-edit="${esc(own.id)}">${esc(g.client)}</button>` : `<b>${esc(g.client)}</b>`}<span class="pill" title="묶음 업체">묶음</span><button class="icon-btn sm" data-info="${esc(g.client)}" title="업체정보" aria-label="업체정보">${icon('building', 15)}</button></span>
-              ${w ? `<div class="pj-subedit">${g.parts.map(p => `<button class="sub-edit" data-edit="${esc(p.id)}" title="${esc(p.client)} 계약 수정">${icon('edit', 12)} ${esc(clientSub(p.client) || '기본')}</button>`).join('')}</div>` : ''}`
+              ${w ? `<div class="pj-subedit">${g.parts.filter(p => p.client !== g.client).map(p => `<button class="sub-edit" data-edit="${esc(p.id)}" title="${esc(p.client)} 계약 수정">${icon('edit', 12)} ${esc(clientSub(p.client))}</button>`).join('')}</div>` : ''}`
             : `<span class="row" style="gap:4px">${w ? `<button class="linkbtn" data-edit="${esc(g.id)}">${esc(g.client)}</button>` : `<b>${esc(g.client)}</b>`}
               ${w ? `<button class="icon-btn sm" data-edit="${esc(g.id)}" title="계약 수정" aria-label="${esc(g.client)} 계약 수정">${icon('edit', 15)}</button>` : ''}<button class="icon-btn sm" data-info="${esc(g.client)}" title="업체정보" aria-label="업체정보">${icon('building', 15)}</button></span>`;
           return `<tr>
