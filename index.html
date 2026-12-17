@@ -218,6 +218,9 @@ body.tv .task{font-size:15px}
 .wk-name{padding:12px;border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);display:flex;flex-direction:column;gap:4px;justify-content:flex-start}
 .wk-cell{padding:6px;border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);min-height:90px;display:flex;flex-direction:column;gap:1px;position:relative}
 .wk-cell.today{background:#FAFBFF}
+.cal-cell.over,.cal-memo.over{background:var(--primary-weak);outline:2px dashed var(--primary);outline-offset:-3px}
+.titem[draggable="true"]{cursor:grab}
+.pcal-cell.over{background:var(--primary-weak);outline:2px dashed var(--primary);outline-offset:-3px}
 .wk-cell.over{background:var(--primary-weak);outline:2px dashed var(--primary);outline-offset:-3px}
 .wk-cell .task{padding:5px 4px;min-height:30px;font-size:13px}
 .wk-add{border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:8px;height:28px;margin-top:4px;opacity:0;transition:.1s}
@@ -2238,9 +2241,9 @@ PAGES['sns.person'] = {
         const out = d < first || d > last;
         const hol = (BOOT.settings.holidayNames || {})[d];
         const list = T.filter(t => t.date === d);
-        return `<div class="pcal-cell ${out ? 'out' : ''} ${d === BOOT.today ? 'today' : ''} ${hol ? 'off' : ''}">
+        return `<div class="pcal-cell ${out ? 'out' : ''} ${d === BOOT.today ? 'today' : ''} ${hol ? 'off' : ''}" ${w && !out ? `data-drop="${esc(d)}"` : ''}>
           <div class="cal-num"><span>${D.parse(d).getDate()}</span>${hol ? `<em class="hol">${esc(hol)}</em>` : ''}${list.length ? `<small class="muted">${list.filter(t => t.done).length}/${list.length}</small>` : ''}</div>
-          ${out ? '' : list.map(t => Sns.taskRow(t, ctx.comments)).join('')}
+          ${out ? '' : list.map(t => Sns.taskRow(t, ctx.comments, { drag: true })).join('')}
           ${w && !out ? `<button class="wk-add" data-add="${esc(d)}" aria-label="업무 추가">${icon('plus', 14)}</button>` : ''}</div>`;
       }).join('')).join('');
       const cal = $('#pcal', el);
@@ -2256,6 +2259,26 @@ PAGES['sns.person'] = {
         inp.addEventListener('blur', () => setTimeout(() => { if (inp.isConnected && !inp.value && document.activeElement !== inp) draw(); }, 200));
       });
       if (ctx.focus) { const b = $(`[data-add="${ctx.focus.split('|')[1]}"]`, cal); ctx.focus = null; if (b) b.click(); }
+      // 끌어서 다른 날로 옮기기 (주간과 같은 저장)
+      $$('.task[draggable]', cal).forEach(row => {
+        row.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', row.dataset.id); row.classList.add('dragging'); });
+        row.addEventListener('dragend', () => row.classList.remove('dragging'));
+      });
+      $$('[data-drop]', cal).forEach(cell => {
+        cell.addEventListener('dragover', e => { e.preventDefault(); cell.classList.add('over'); });
+        cell.addEventListener('dragleave', e => { if (!cell.contains(e.relatedTarget)) cell.classList.remove('over'); });
+        cell.addEventListener('drop', async e => {
+          e.preventDefault(); cell.classList.remove('over');
+          const id = e.dataTransfer.getData('text/plain');
+          const t = ctx.tasks.find(x => x.id === id);
+          const d = cell.dataset.drop;
+          if (!t || t.date === d) return;
+          const prev = t.date;
+          t.date = d; draw();
+          try { Object.assign(t, await call('sns.update', { id, patch: { date: d } })); draw(); }
+          catch (err) { t.date = prev; draw(); fail(err); }
+        });
+      });
 
       const map = new Map();
       T.forEach(t => {
@@ -2622,7 +2645,7 @@ PAGES['prod.calendar'] = {
             ${w ? `<div class="cal-add" data-adday="${d}">+ 추가</div>` : ''}</div>`;
         }
         const wk = ctx.tasks.filter(t => t.weekly && t.start === sun);
-        cells += `<div class="cal-memo"><b class="sub">${wi + 1}주차</b>
+        cells += `<div class="cal-memo" ${w ? `data-dropweek="${sun}"` : ''}><b class="sub">${wi + 1}주차</b>
           <div class="tlist">${wk.map(t => Prod.item(t, ctx)).join('')}</div>
           ${w ? `<input class="input sm" data-key="w-${sun}" data-addweek="${sun}" placeholder="할 일 입력 후 Enter">` : ''}</div>`;
         html.push(`<div class="cal-week2">${cells}</div>`);
@@ -2649,6 +2672,46 @@ PAGES['prod.calendar'] = {
         openAdd(c);
       });
       if (ctx.reopen) { const c = $(`[data-addday="${ctx.reopen}"]`, cal); ctx.reopen = null; if (c) openAdd(c); }
+
+      // 끌어서 옮기기: 날짜 업무 → 다른 날 (여러 날 업무는 기간 길이 그대로), 주간 할 일 → 다른 주
+      $$('.titem', cal).forEach(row => {
+        const t = ctx.tasks.find(x => x.id === row.dataset.id);
+        if (!t || !Prod.canW(t.ownerId)) return;
+        row.draggable = true;
+        row.addEventListener('dragstart', e => {
+          const from = row.closest('[data-addday]');
+          e.dataTransfer.setData('text/plain', t.id + '|' + (from ? from.dataset.addday : ''));
+          row.classList.add('dragging');
+        });
+        row.addEventListener('dragend', () => row.classList.remove('dragging'));
+      });
+      const dayDiff = (a, b) => Math.round((D.parse(a) - D.parse(b)) / 86400000);
+      const move = async (t, patch) => {
+        const prev = { start: t.start, end: t.end };
+        Object.assign(t, patch); draw();
+        try { Object.assign(t, await call('prod.update', { board: Prod.board, id: t.id, patch })); draw(); }
+        catch (err) { Object.assign(t, prev); draw(); fail(err); }
+      };
+      $$('[data-addday], [data-dropweek]', cal).forEach(cell => {
+        cell.addEventListener('dragover', e => { e.preventDefault(); cell.classList.add('over'); });
+        cell.addEventListener('dragleave', e => { if (!cell.contains(e.relatedTarget)) cell.classList.remove('over'); });
+        cell.addEventListener('drop', e => {
+          e.preventDefault(); cell.classList.remove('over');
+          const [id, fromDay] = e.dataTransfer.getData('text/plain').split('|');
+          const t = ctx.tasks.find(x => x.id === id);
+          if (!t) return;
+          if (cell.dataset.dropweek) {
+            if (!t.weekly) return toast('날짜 업무는 날짜 칸으로 옮겨주세요.', true);
+            if (t.start !== cell.dataset.dropweek) move(t, { start: cell.dataset.dropweek, end: cell.dataset.dropweek });
+            return;
+          }
+          if (t.weekly) return toast('주간 할 일은 "이번 주 할 일" 칸으로 옮겨주세요.', true);
+          const d = cell.dataset.addday;
+          const n = dayDiff(d, fromDay || t.start);
+          if (!n) return;
+          move(t, { start: D.add(t.start, n), end: D.add(t.end || t.start, n) });
+        });
+      });
     };
     const load = async () => {
       try { Object.assign(ctx, await call('prod.view', { board: Prod.board, from: D.add(gridStart, -1), to: gridEnd, ownerId: owner })); draw(); } catch (e) { loadError($("#cal", el), e, load); }
