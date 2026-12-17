@@ -737,6 +737,7 @@ form>.request-state{padding:0 20px}
 .pj-subedit{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .sub-edit{border:1px solid var(--line);background:#fff;border-radius:7px;padding:1px 7px;font-size:12px;color:var(--sub);display:inline-flex;align-items:center;gap:3px;cursor:pointer}
 .sub-edit:hover{border-color:var(--primary);color:var(--primary)}
+.ci-del:hover{color:var(--danger);background:#FDECEC}
 </style>
 
 </head>
@@ -783,7 +784,7 @@ const WRITE_FEEDBACK = {
   'admin.addUser': 'save', 'admin.approve': 'save', 'admin.deactivate': 'save', 'admin.ensureSchema': 'save',
   'admin.reactivate': 'save', 'admin.reject': 'save', 'admin.resetPin': 'save',
   'admin.saveSettings': 'save', 'admin.updateUser': 'save', 'admin.viewOrder': 'save',
-  'auth.changePin': 'save', 'auth.signup': 'save', 'clients.saveInfo': 'save', 'clients.setActive': 'save',
+  'auth.changePin': 'save', 'auth.signup': 'save', 'clients.saveInfo': 'save', 'clients.setActive': 'save', 'clients.delete': 'save',
   'comments.add': 'save', 'comments.confirm': 'save', 'comments.confirmAll': 'save', 'comments.delete': 'delete',
   'hp.addManual': 'save', 'hp.complete': 'save', 'hp.decide': 'save', 'hp.deleteManual': 'delete',
   'hp.saveInfo': 'save', 'hp.setPaid': 'save', 'hp.undo': 'save',
@@ -3614,7 +3615,7 @@ PAGES.clients = {
         const s = c.s;
         const state = s.on.length ? '<span class="pill ok">진행중</span>' : s.mine.length ? '<span class="pill">계약종료</span>' : '';
         return `<div class="card ci-card">
-          <div class="ci-head"><h3 class="ell" title="${esc(c.name)}">${esc(c.name)}</h3>${w ? `<button class="icon-btn sm" data-cedit="${esc(c.name)}" title="계약 수정" aria-label="계약 수정">${icon('edit', 15)}</button>` : ''}<span class="grow"></span>${state}</div>
+          <div class="ci-head"><h3 class="ell" title="${esc(c.name)}">${esc(c.name)}</h3>${w ? `<button class="icon-btn sm" data-cedit="${esc(c.name)}" title="계약 수정" aria-label="계약 수정">${icon('edit', 15)}</button>` : ''}${has('admin') ? `<button class="icon-btn sm ci-del" data-cdel="${esc(c.id)}" title="업체 삭제" aria-label="${esc(c.name)} 삭제">${icon('trash', 15)}</button>` : ''}<span class="grow"></span>${state}</div>
           <div class="ci-line"><span class="k">계약</span><div class="pchips">${s.shown.length ? s.shown.map(x => x.kind === 'HP'
             ? `<span class="pchip hp">${icon('globe', 13)} 홈페이지</span>`
             : `<span class="pchip" title="${esc(x.client + ' ' + x.item)}">${clientSub(x.client) ? `<small class="sub-tag">${esc(clientSub(x.client))}</small>` : ''}${Types.badge('SNS', x.item)} <b>${esc(String(x.target))}</b></span>`).join('') : '<span class="muted">계약 없음</span>'}</div></div>
@@ -3650,6 +3651,20 @@ PAGES.clients = {
         } else ClientInfo.open(b.dataset.ci, load);
       });
       $$('[data-cedit]', box).forEach(b => b.onclick = () => editContract(list.find(c => c.name === b.dataset.cedit)));
+      $$('[data-cdel]', box).forEach(b => b.onclick = async () => {
+        try {
+          const k = await call('clients.delete', { id: b.dataset.cdel, check: true });
+          const msg = [`'${k.name}' 업체를 삭제할까요?`];
+          if (k.projects) msg.push(`끝난 계약 ${k.projects}건도 같이 지워져요.`);
+          if (k.tasks) msg.push(`지난 업무 기록 ${k.tasks}건은 그대로 남아요.`);
+          msg.push('업체정보 내용도 사라지고 되돌릴 수 없어요. (잠깐 안 보이게 하려면 "숨기기")');
+          if (!confirm(msg.join('\n'))) return;
+          await call('clients.delete', { id: b.dataset.cdel }, `${k.name} 업체를 삭제했어요.`);
+          BOOT.clients = (BOOT.clients || []).filter(x => x.name !== k.name);
+          if (BOOT.clientParent) delete BOOT.clientParent[k.name];
+          load();
+        } catch (e) { fail(e); }
+      });
     };
 
     /** 업체 계약 수정: 보고일·계약기간·담당자, 계약종료 버튼 */
