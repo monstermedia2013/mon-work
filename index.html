@@ -63,6 +63,16 @@ h1{font-size:22px} h2{font-size:18px} h3{font-size:15px}
 .nav-item.on{background:var(--primary-weak);color:var(--primary)}
 .nav-item svg{flex:none}
 .nav-item .badge{position:static;margin-left:auto}
+.side{display:flex;flex-direction:column}
+.side-toggle{margin-top:auto;display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--muted);padding:9px 10px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;flex:none}
+.side-toggle:hover{background:var(--line2);color:var(--text)}
+body.side-mini{--side:64px}
+body.side-mini .side{padding:16px 8px}
+body.side-mini .nav-title,body.side-mini .nav-item>span:not(.badge),body.side-mini .side-toggle span{display:none}
+body.side-mini .nav-item,body.side-mini .side-toggle{justify-content:center;padding:10px 0;position:relative}
+body.side-mini .nav-item .badge{position:absolute;top:2px;right:4px}
+body.side-mini .nav-group{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line2)}
+.side,.main{transition:width .15s,margin-left .15s}
 .main{margin-left:var(--side);padding:calc(var(--top) + 24px) 28px 48px;min-height:100vh}
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
 .page-head .desc{color:var(--sub);margin-top:4px}
@@ -1203,7 +1213,7 @@ const App = {
     const items = team ? navItems(team) : [];
     const navItem = it => {
       const b = it.badge ? it.badge() : 0;
-      return `<button class="nav-item ${this.page === it.page ? 'on' : ''}" data-go="${it.page}">${icon(it.icon)}<span>${esc(it.label)}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`;
+      return `<button class="nav-item ${this.page === it.page ? 'on' : ''}" data-go="${it.page}" title="${esc(it.label)}">${icon(it.icon)}<span>${esc(it.label)}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`;
     };
     let side = '';
     if (has('ceo')) side += `<div class="nav-group"><button class="nav-item ${this.page === 'ceo' ? 'on' : ''}" data-go="ceo">${icon('crown')}<span>대표 홈</span></button></div>`;
@@ -1211,7 +1221,20 @@ const App = {
     side += `<div class="nav-group"><div class="nav-title">${esc(navTitle('COMMON', '공통'))}</div>
       ${navItems('COMMON').map(navItem).join('')}</div>`;
     if (has('admin')) side += `<div class="nav-group"><div class="nav-title">관리</div>${ADMIN_NAV.map(navItem).join('')}</div>`;
+    // 좌측 메뉴 접기: 아이콘만 남김 (브라우저에 기억)
+    const mini = localStorage.getItem('wb.sideMini') === '1';
+    document.body.classList.toggle('side-mini', mini);
+    side += `<button class="side-toggle" id="sideToggle" title="${mini ? '메뉴 펼치기' : '메뉴 접기'}" aria-label="${mini ? '메뉴 펼치기' : '메뉴 접기'}">${icon(mini ? 'right' : 'left', 16)}<span>메뉴 접기</span></button>`;
     $('#side').innerHTML = side;
+    $('#sideToggle').onclick = () => {
+      localStorage.setItem('wb.sideMini', document.body.classList.contains('side-mini') ? '0' : '1');
+      const now = localStorage.getItem('wb.sideMini') === '1';
+      document.body.classList.toggle('side-mini', now);
+      const t = $('#sideToggle');
+      t.innerHTML = `${icon(now ? 'right' : 'left', 16)}<span>메뉴 접기</span>`;
+      t.title = now ? '메뉴 펼치기' : '메뉴 접기';
+      window.dispatchEvent(new Event('resize'));
+    };
 
     const mob = (team ? items : []).slice(0, 5);
     $('#bottomNav').innerHTML = mob.map(it =>
