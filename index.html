@@ -697,6 +697,7 @@ form>.request-state{padding:0 20px}
 .nav-ed-row{display:flex;align-items:center;gap:6px;padding:2px 0 2px 6px;color:var(--sub)}
 .nav-ed-row .icon-btn{width:28px;height:28px;font-size:11px}
 .nav-ed-row .icon-btn:disabled{opacity:.3}
+.pk-dup{padding-left:18px;background:var(--line2);border-radius:8px}
 </style>
 
 </head>
@@ -2923,8 +2924,13 @@ const Proj = {
   groups(items) {
     const map = new Map();
     items.forEach(x => {
-      if (!map.has(x.groupId)) map.set(x.groupId, { id: x.groupId, client: x.client, start: x.start, memo: x.memo, items: [] });
-      map.get(x.groupId).items.push(x);
+      const k = String(x.client || '').trim() || x.groupId;
+      if (!map.has(k)) map.set(k, { id: x.groupId, ids: [], client: x.client, start: x.start, memo: x.memo, items: [] });
+      const g = map.get(k);
+      if (g.ids.indexOf(x.groupId) < 0) g.ids.push(x.groupId);
+      if (x.start && (!g.start || x.start < g.start)) g.start = x.start;
+      if (!g.memo && x.memo) g.memo = x.memo;
+      g.items.push(x);
     });
     return Array.from(map.values());
   },
@@ -2988,8 +2994,12 @@ const Proj = {
   edit(g, reload) {
     const isNew = !g;
     g = g || { client: '', start: BOOT.today, memo: '', items: [] };
-    const sns = {}; let hp = null;
-    g.items.forEach(x => { if (x.kind === 'HP') hp = x; else sns[x.item] = x; });
+    const sns = {}, snsMore = {}; let hp = null;
+    // 진행 중인 항목을 앞에 (같은 채널이 둘 이상이면 나머지는 아래 줄)
+    g.items.slice().sort((a, b) => (a.status === '진행중' ? 0 : 1) - (b.status === '진행중' ? 0 : 1)).forEach(x => {
+      if (x.kind === 'HP') { if (!hp || (hp.status !== '진행중' && x.status === '진행중')) hp = x; return; }
+      if (!sns[x.item]) sns[x.item] = x; else (snsMore[x.item] = snsMore[x.item] || []).push(x);
+    });
     const hasSns = Object.keys(sns).length > 0;
     const stSel = (x, opts) => x && x.id ? `<select class="input sm" data-st="${esc(x.id)}">${opts.map(o => `<option ${x.status === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : '';
     const clients = Array.from(new Set((BOOT.clients || []).map(c => c.name)));
@@ -3012,7 +3022,12 @@ const Proj = {
                 <input class="input sm" data-target inputmode="numeric" placeholder="기본 목표" title="계약 기본 목표 (월별 조정은 월간 목표에서)" value="${esc(x ? String(x.base !== undefined ? x.base : x.target) : '')}">
                 ${this.ownerCell(x, 'SNS')}
                 ${stSel(x, ['진행중', '계약종료'])}
-              </div>`;
+              </div>${(snsMore[n] || []).map(y => `<div class="pk-row on pk-dup" data-item="${esc(n)}" data-id="${esc(y.id)}">
+                <label class="check" title="같은 채널을 다른 담당자도 맡고 있어요. 체크를 풀면 이 줄을 지워요"><input type="checkbox" data-pick checked> ${Types.badge('SNS', n)} ${esc(n)} <small class="muted">추가</small></label>
+                <input class="input sm" data-target inputmode="numeric" placeholder="기본 목표" value="${esc(String(y.base !== undefined ? y.base : y.target))}">
+                ${this.ownerCell(y, 'SNS')}
+                ${stSel(y, ['진행중', '계약종료'])}
+              </div>`).join('')}`;
             }).join('')}</div>
           </div>
           <div class="pk-box">
@@ -3059,7 +3074,7 @@ const Proj = {
         const del = $('#pjDel', f);
         if (del) del.onclick = async () => {
           if (!confirm(`${g.client} 프로젝트를 삭제할까요?\n계약종료·납품완료로 두면 기록이 남아요. 삭제하면 되돌릴 수 없어요.`)) return;
-          try { await call('proj.delete', { groupId: g.id }); $('#modal').close(); reload(); } catch (e) { fail(e); }
+          try { await call('proj.delete', { groupId: g.id, groupIds: g.ids }); $('#modal').close(); reload(); } catch (e) { fail(e); }
         };
       },
       async onOk(f) {
@@ -3080,7 +3095,7 @@ const Proj = {
         });
         const newName = f.client.value.trim();
         if (!isNew && newName && newName !== g.client && !(BOOT.clients || []).some(c => c.name === newName) && !confirm(`업체명을 '${g.client}' → '${newName}'(으)로 바꿀까요?\n이 업체의 지난 업무·목표·프로젝트 기록의 업체명도 함께 바뀌어요.`)) return false;
-        const saved = await call('proj.save', { groupId: isNew ? '' : g.id, client: f.client.value, start: f.start.value, memo: f.memo.value, items });
+        const saved = await call('proj.save', { groupId: isNew ? '' : g.id, groupIds: isNew ? [] : g.ids, client: f.client.value, start: f.start.value, memo: f.memo.value, items });
         if (saved && saved.renamed !== undefined && !isNew && newName !== g.client) Proj.renameLocal(g.client, newName);
         let applied = 0;
         try {
@@ -3233,7 +3248,7 @@ PAGES.projects = {
       if (!owner.value) st.owner = '';
       draw();
       if (params.open) {
-        const group = Proj.groups(items).find(g => g.id === params.open);
+        const group = Proj.groups(items).find(g => g.ids.indexOf(params.open) >= 0);
         params.open = '';
         if (group && w) Proj.edit(group, load);
       }
