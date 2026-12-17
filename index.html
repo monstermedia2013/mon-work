@@ -730,6 +730,13 @@ form>.request-state{padding:0 20px}
 .rep-x{border:0;background:transparent;color:var(--muted);width:20px;height:20px;border-radius:6px;display:grid;place-items:center;cursor:pointer}
 .rep-x:hover{background:#FDECEC;color:var(--danger)}
 .rep-row>.rep-chip,.rep-row>.rep-done,.rep-row>.rep-d.muted{justify-self:end}
+.pj-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pj-sub+.pj-sub{margin-top:4px}
+.sub-tag{font-size:11.5px;color:#4A5468;background:#EEF1F6;border-radius:6px;padding:1px 6px;white-space:nowrap;margin-right:2px}
+.sub-tag.plain{background:transparent;color:var(--muted)}
+.pj-subedit{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.sub-edit{border:1px solid var(--line);background:#fff;border-radius:7px;padding:1px 7px;font-size:12px;color:var(--sub);display:inline-flex;align-items:center;gap:3px;cursor:pointer}
+.sub-edit:hover{border-color:var(--primary);color:var(--primary)}
 </style>
 
 </head>
@@ -1499,6 +1506,16 @@ function staffOf(team) {
   return BOOT.staff.filter(s => s.team === team && s.roles.indexOf('staff') >= 0);
 }
 
+/** 묶음 업체: 상위 업체명 (없으면 자기 이름) */
+function clientRoot(name) { return (BOOT.clientParent || {})[name] || name; }
+/** 묶음 안에서 짧은 이름: '안동스마일라인치과 메인' → '메인' */
+function clientSub(name) {
+  const p = clientRoot(name);
+  if (p === name) return '';
+  return name.startsWith(p) ? (name.slice(p.length).trim() || name) : name;
+}
+function clientKids(name) { return Object.keys(BOOT.clientParent || {}).filter(c => BOOT.clientParent[c] === name).sort((a, b) => a.localeCompare(b, 'ko')); }
+
 function clientsFor(team) {
   // 팀 업체를 앞에, 다른 팀 업체도 자동완성에 포함
   const L = BOOT.clients || [];
@@ -2236,7 +2253,12 @@ PAGES['sns.person'] = {
       if (!box) return;
       const byClient = new Map();
       Object.values(ctx.goals).filter(g => g.ownerId === owner && (g.status === '진행중' || (g.end && g.end >= g.to)))
-        .forEach(g => { if (!byClient.has(g.client) || g.to > byClient.get(g.client).to) byClient.set(g.client, g); });
+        .forEach(g => {
+          const k = clientRoot(g.client), sub = clientSub(g.client);
+          const cur = byClient.get(k);
+          if (!cur || g.to > cur.to) byClient.set(k, Object.assign({}, g, { client: k, subs: ((cur && cur.subs) || []).concat(sub && !(cur && cur.subs.indexOf(sub) >= 0) ? [sub] : []) }));
+          else if (sub && cur.subs.indexOf(sub) < 0) cur.subs.push(sub);
+        });
       const done = {}; ctx.reports.items.forEach(x => { done[x.client] = x; });
       const noRep = new Set(ctx.reports.noReport || []);
       const wd = d => '일월화수목금토'[D.dow(d)];
@@ -2249,7 +2271,7 @@ PAGES['sns.person'] = {
       }).sort((a, b) => (a.nr - b.nr) || (a.g.to < b.g.to ? -1 : a.g.to > b.g.to ? 1 : a.g.client.localeCompare(b.g.client, 'ko')));
       const sent = rows.filter(x => x.r).length, need = rows.filter(x => !x.nr).length;
       box.innerHTML = `<div class="col-title">보고서 전달 <small class="muted">${+month.slice(5, 7)}월 · 전달 ${sent}/${need}</small></div>` + (rows.length ? `<div class="rep-list">${rows.map(({ g, nr, r, n, cls }) => `<div class="rep-row ${r ? 'done' : ''}">
-          <span class="rep-c ell" title="${esc(g.client)}">${esc(g.client)}</span>
+          <span class="rep-c ell" title="${esc(g.client)}${g.subs.length ? ' (' + esc(g.subs.join('·')) + ')' : ''}">${esc(g.client)}${g.subs.length ? ` <small class="muted">${esc(g.subs.join('·'))}</small>` : ''}</span>
           ${nr ? '<span class="rep-d muted">보고 없음</span>' : `<span class="rep-d ${cls}" title="보고일 매월 ${g.reportDay || 25}일 (주말·공휴일이면 앞 평일)">${Goals.md(g.to)} (${wd(g.to)})${!r && cls ? ` · ${n < 0 ? -n + '일 지남' : n === 0 ? '오늘' : 'D-' + n}` : ''}</span>
           ${r ? `<span class="rep-done"><button type="button" class="rep-chip on" data-repdate="${esc(g.client)}" title="전달일 바꾸기${r.by ? ' · ' + esc(r.by) : ''}" ${canRep ? '' : 'disabled'}>✓ ${Goals.md(r.date)} 전달</button><input type="date" class="rep-dpick" value="${esc(r.date)}" tabindex="-1" aria-hidden="true">${canRep ? `<button type="button" class="rep-x" data-repoff="${esc(g.client)}" title="전달완료 취소" aria-label="전달완료 취소">${icon('x', 12)}</button>` : ''}</span>`
             : `<button type="button" class="rep-chip" data-rep="${esc(g.client)}" ${canRep ? '' : 'disabled'}>전달완료</button>`}`}
@@ -3250,7 +3272,23 @@ PAGES.projects = {
         return Object.assign({}, g, { vis });
       }).filter(g => g.vis.length && (!q || g.client.toLowerCase().includes(q) || (g.memo || '').toLowerCase().includes(q) || g.vis.some(x => (x.owner || '').toLowerCase().includes(q))))
         .sort((a, b) => a.client.localeCompare(b.client, 'ko'));
-      $('#pjCount', el).textContent = rows.length + '건';
+      // 묶음 업체: 상위 업체 한 줄 안에 하위(메인·서브)를 같이
+      const bundles = new Map();
+      rows.forEach(g => {
+        const root = clientRoot(g.client);
+        if (!bundles.has(root)) bundles.set(root, { root, parts: [] });
+        bundles.get(root).parts.push(g);
+      });
+      const brows = Array.from(bundles.values()).map(b => {
+        b.parts.sort((x, y) => (x.client === b.root ? -1 : y.client === b.root ? 1 : x.client.localeCompare(y.client, 'ko')));
+        const starts = b.parts.map(g => g.start).filter(Boolean).sort();
+        return Object.assign({}, b.parts[0], {
+          client: b.root, parts: b.parts, start: starts[0] || '',
+          memo: b.parts.map(g => g.memo).filter(Boolean).filter((m, i, a) => a.indexOf(m) === i).join(' / '),
+          items: [].concat(...b.parts.map(g => g.items)), vis: [].concat(...b.parts.map(g => g.vis))
+        });
+      }).sort((a, b) => a.client.localeCompare(b.client, 'ko'));
+      $('#pjCount', el).textContent = brows.length + '건';
       const box = $('#pjList', el);
       if (!rows.length) {
         box.innerHTML = `<div class="empty"><div class="big">📁</div>${items.length ? '조건에 맞는 프로젝트가 없어요.' : '등록된 프로젝트가 없어요.'}</div>`;
@@ -3259,17 +3297,26 @@ PAGES.projects = {
       const hasHp = rows.some(g => g.items.some(x => x.kind === 'HP' && (st.view === '전체' || x.status === st.view || st.view === '진행중')));
       box.innerHTML = `<table class="table hp-table project-table"><colgroup><col style="width:240px"><col>${hasHp ? '<col style="width:34%">' : ''}<col style="width:16%"><col style="width:84px"></colgroup>
         <thead><tr><th>업체명</th><th class="project-sns">SNS 계약</th>${hasHp ? '<th class="project-website">홈페이지 계약</th>' : ''}<th>참고사항</th><th class="c">계약일</th></tr></thead>
-        <tbody>${rows.map(g => {
+        <tbody>${brows.map(g => {
           const snsOn = g.items.filter(x => x.kind === 'SNS' && x.status === '진행중');
           const websites = g.vis.filter(x => x.kind === 'HP');
           // Keep the delivered website visible alongside its ongoing SNS work in the default view.
           if (st.view === '진행중' && !st.kind && !st.owner && !st.due && g.vis.some(x => x.kind === 'SNS')) {
             websites.push(...g.items.filter(x => x.kind === 'HP' && x.status === '납품완료'));
           }
+          const multi = g.parts.length > 1 || g.parts[0].client !== g.client;
+          const own = g.parts.find(p => p.client === g.client);
+          const snsCell = multi
+            ? g.parts.filter(p => p.vis.some(x => x.kind === 'SNS')).map(p => `<div class="pj-sub">${clientSub(p.client) ? `<span class="sub-tag" title="${esc(p.client)}">${esc(clientSub(p.client))}</span>` : '<span class="sub-tag plain">기본</span>'}<div class="pchips">${p.vis.filter(x => x.kind === 'SNS').map(x => Proj.chip(x)).join('')}</div></div>`).join('')
+            : (g.vis.some(x => x.kind === 'SNS') ? `<div class="pchips">${g.vis.filter(x => x.kind === 'SNS').map(x => Proj.chip(x)).join('')}</div>` : '');
+          const nameCell = multi
+            ? `<span class="row" style="gap:4px">${own && w ? `<button class="linkbtn" data-edit="${esc(own.id)}">${esc(g.client)}</button>` : `<b>${esc(g.client)}</b>`}<span class="pill" title="묶음 업체">묶음</span><button class="icon-btn sm" data-info="${esc(g.client)}" title="업체정보" aria-label="업체정보">${icon('building', 15)}</button></span>
+              ${w ? `<div class="pj-subedit">${g.parts.map(p => `<button class="sub-edit" data-edit="${esc(p.id)}" title="${esc(p.client)} 계약 수정">${icon('edit', 12)} ${esc(clientSub(p.client) || '기본')}</button>`).join('')}</div>` : ''}`
+            : `<span class="row" style="gap:4px">${w ? `<button class="linkbtn" data-edit="${esc(g.id)}">${esc(g.client)}</button>` : `<b>${esc(g.client)}</b>`}
+              ${w ? `<button class="icon-btn sm" data-edit="${esc(g.id)}" title="계약 수정" aria-label="${esc(g.client)} 계약 수정">${icon('edit', 15)}</button>` : ''}<button class="icon-btn sm" data-info="${esc(g.client)}" title="업체정보" aria-label="업체정보">${icon('building', 15)}</button></span>`;
           return `<tr>
-            <td class="pj-name"><span class="row" style="gap:4px">${w ? `<button class="linkbtn" data-edit="${esc(g.id)}">${esc(g.client)}</button>` : `<b>${esc(g.client)}</b>`}
-              ${w ? `<button class="icon-btn sm" data-edit="${esc(g.id)}" title="계약 수정" aria-label="${esc(g.client)} 계약 수정">${icon('edit', 15)}</button>` : ''}<button class="icon-btn sm" data-info="${esc(g.client)}" title="업체정보" aria-label="업체정보">${icon('building', 15)}</button></span></td>
-            <td class="project-sns" data-label="SNS">${g.vis.some(x => x.kind === 'SNS') ? `<div class="pchips">${g.vis.filter(x => x.kind === 'SNS').map(x => Proj.chip(x)).join('')}</div>` : ''}</td>
+            <td class="pj-name">${nameCell}</td>
+            <td class="project-sns" data-label="SNS">${snsCell}</td>
             ${hasHp ? `<td class="project-website" data-label="홈페이지">${websites.map(x => Proj.hpLine(x, w)).join('')}</td>` : ''}
             <td class="pj-note" data-label="참고">${g.memo ? esc(g.memo) : '<span class="muted">-</span>'}</td>
             <td class="c num pj-start" data-label="계약일">${esc(g.start.slice(2).replace(/-/g, '.'))}</td>
@@ -3539,7 +3586,8 @@ PAGES.clients = {
 
     /** 업체별 계약 요약 */
     const summary = name => {
-      const mine = projs.filter(x => x.client === name);
+      const fam = [name].concat(clientKids(name));
+      const mine = projs.filter(x => fam.indexOf(x.client) >= 0);
       const on = mine.filter(x => x.status === '진행중').sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
       const shown = on.length ? on : mine.slice().sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
       const starts = mine.map(x => x.start).filter(Boolean).sort();
@@ -3551,10 +3599,11 @@ PAGES.clients = {
 
     const draw = () => {
       const rows = list.map(c => Object.assign({}, c, { s: summary(c.name) })).filter(c => {
+        if (c.parent) return false;
         if (st.hidden ? c.active !== false : c.active === false) return false;
         if (st.only && !c.s.on.length) return false;
         if (!st.q) return true;
-        return c.name.toLowerCase().includes(st.q) || c.preview.toLowerCase().includes(st.q) || c.s.owners.some(o => o.toLowerCase().includes(st.q));
+        return c.name.toLowerCase().includes(st.q) || clientKids(c.name).some(k => k.toLowerCase().includes(st.q)) || c.preview.toLowerCase().includes(st.q) || c.s.owners.some(o => o.toLowerCase().includes(st.q));
       });
       const box = $('#ciList', el);
       if (!rows.length) { box.innerHTML = `<div class="card empty" style="grid-column:1/-1"><div class="big">🏢</div>${st.hidden ? '숨긴 업체가 없어요.' : st.only ? '진행 중인 계약이 있는 업체가 없어요.' : '조건에 맞는 업체가 없어요.'}</div>`; return; }
@@ -3565,7 +3614,8 @@ PAGES.clients = {
           <div class="ci-head"><h3 class="ell" title="${esc(c.name)}">${esc(c.name)}</h3>${w ? `<button class="icon-btn sm" data-cedit="${esc(c.name)}" title="계약 수정" aria-label="계약 수정">${icon('edit', 15)}</button>` : ''}<span class="grow"></span>${state}</div>
           <div class="ci-line"><span class="k">계약</span><div class="pchips">${s.shown.length ? s.shown.map(x => x.kind === 'HP'
             ? `<span class="pchip hp">${icon('globe', 13)} 홈페이지</span>`
-            : `<span class="pchip" title="${esc(x.item)}">${Types.badge('SNS', x.item)} <b>${esc(String(x.target))}</b></span>`).join('') : '<span class="muted">계약 없음</span>'}</div></div>
+            : `<span class="pchip" title="${esc(x.client + ' ' + x.item)}">${clientSub(x.client) ? `<small class="sub-tag">${esc(clientSub(x.client))}</small>` : ''}${Types.badge('SNS', x.item)} <b>${esc(String(x.target))}</b></span>`).join('') : '<span class="muted">계약 없음</span>'}</div></div>
+          ${clientKids(c.name).length ? `<div class="ci-line"><span class="k">묶음</span><span class="pj-subedit">${clientKids(c.name).map(k => w ? `<button class="sub-edit" data-cedit="${esc(k)}" title="${esc(k)} 계약 수정">${icon('edit', 12)} ${esc(clientSub(k))}</button>` : `<span class="sub-tag">${esc(clientSub(k))}</span>`).join('')}</span></div>` : ''}
           <div class="ci-split"><div class="ci-line"><span class="k">담당자</span><span class="grow">${s.owners.length ? esc(s.owners.join(', ')) : '<span class="muted">-</span>'}</span></div>
             <div class="ci-line">${s.mine.some(x => x.kind === 'SNS') ? `<span class="k">보고일</span>${c.noReport ? '<span>없음</span>' : `<span title="주말·공휴일이면 앞 평일">매월 ${c.reportDay || 25}일</span>`}` : ''}</div></div>
           ${s.domains.length ? `<div class="ci-line"><span class="k">도메인</span><span class="ell">${s.domains.map(d => `<a href="https://${esc(d)}" target="_blank" rel="noopener">${esc(d)}</a>`).join(', ')}</span></div>` : ''}
@@ -3602,17 +3652,26 @@ PAGES.clients = {
     /** 업체 계약 수정: 보고일·계약기간·담당자, 계약종료 버튼 */
     const editContract = c => {
       if (!c) return;
-      const s = summary(c.name);
+      const s0 = summary(c.name);
+      const own = s0.mine.filter(x => x.client === c.name);
+      const s = Object.assign({}, s0, { mine: own, on: own.filter(x => x.status === '진행중') });
       const items = (s.on.length ? s.on : s.mine).slice().sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
+      const kids = clientKids(c.name);
+      const parent = (BOOT.clientParent || {})[c.name] || '';
+      const parentOpts = list.filter(x => x.name !== c.name && !x.parent && x.active !== false).map(x => x.name).sort((a, b) => a.localeCompare(b, 'ko'));
       const ended = !s.on.length && s.mine.length;
       openModal({
         title: `${c.name} 계약 수정`, okText: '저장', wide: true,
         body: `<div class="ci-top">
             <div class="field"><label>계약 시작일</label><input class="input" type="date" name="start" value="${esc(s.start)}"></div>
             ${ended ? `<div class="field"><label>계약 종료일</label><input class="input" type="date" name="end" value="${esc(s.end)}"></div>` : ''}
-            <div class="field"><label>보고일 (매월)</label><div class="ci-rdin"><input class="input" name="rd" inputmode="numeric" placeholder="25" value="${esc(String(c.reportDay || ''))}" ${c.noReport ? 'disabled' : ''}><span>일</span>
+            <div class="field" id="ceRd" ${parent ? 'hidden' : ''}><label>보고일 (매월)</label><div class="ci-rdin"><input class="input" name="rd" inputmode="numeric" placeholder="25" value="${esc(String(c.reportDay || ''))}" ${c.noReport ? 'disabled' : ''}><span>일</span>
               <label class="chk"><input type="checkbox" name="norep" ${c.noReport ? 'checked' : ''}> 없음</label></div></div>
+            <div class="field"><label>묶을 업체</label>${kids.length
+              ? `<div class="muted" style="font-size:13px;padding-top:8px">묶인 업체: ${esc(kids.map(clientSub).join(', '))}</div><input type="hidden" name="parent" value="">`
+              : `<select class="input" name="parent"><option value="">없음 (단독)</option>${parentOpts.map(n => `<option ${n === parent ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}</div>
           </div>
+          <p class="muted" id="ceParentNote" style="font-size:12.5px;margin:-4px 0 8px" ${parent ? '' : 'hidden'}>묶인 업체는 상위 업체와 한 줄로 보이고, 보고일·보고서 전달도 상위 업체를 따라요. 월간 목표는 따로 세요.</p>
           <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">보고일이 주말·공휴일이면 앞 평일이 마감이에요. 비워두면 25일. 보고 없음도 25일 기준으로 세요.</p>
           <div class="field"><div class="ci-ohead"><label>담당자</label><button type="button" class="btn sm" id="ceAdd">${icon('plus', 14)} 추가</button></div>
             <div class="ci-owners" id="ceOwners">${items.map(x => `<div class="ci-orow">
@@ -3625,6 +3684,7 @@ PAGES.clients = {
           const b = $('#ceEnd', f);
           if (b) b.onclick = () => { $('#modal').close(); setTimeout(() => endContract(c.name), 0); };
           f.norep.onchange = () => { f.rd.disabled = f.norep.checked; };
+          if (f.parent.tagName === 'SELECT') f.parent.onchange = () => { $('#ceRd', f).hidden = !!f.parent.value; $('#ceParentNote', f).hidden = !f.parent.value; };
           const box = $('#ceOwners', f);
           $$('[data-odel]', f).forEach(b => b.onclick = () => {
             const row = b.closest('.ci-orow');
@@ -3659,7 +3719,10 @@ PAGES.clients = {
           });
           if (adds.some(a => a.kind === 'SNS' && !a.item)) throw new Error('추가한 줄의 채널을 선택하세요.');
           if (adds.some(a => !a.ownerId)) throw new Error('추가한 줄의 담당자를 선택하세요.');
-          await call('proj.client', { client: c.name, reportDay: f.rd.value.trim(), noReport: f.norep.checked, start: f.start.value, end: f.end ? f.end.value : '', items: owners, removes, adds });
+          const par = f.parent.value;
+          await call('proj.client', { client: c.name, reportDay: f.rd.value.trim(), noReport: f.norep.checked, parent: par, start: f.start.value, end: f.end ? f.end.value : '', items: owners, removes, adds });
+          BOOT.clientParent = BOOT.clientParent || {};
+          if (par) BOOT.clientParent[c.name] = par; else delete BOOT.clientParent[c.name];
 
           load();
         }
