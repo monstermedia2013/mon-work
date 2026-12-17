@@ -4060,9 +4060,15 @@ const MailSet = {
       try { pv = await call('admin.mailPreview', { kind: b.dataset.pv }); } catch (e) { b.disabled = false; return fail(e); }
       b.disabled = false;
       openModal({
-        title: pv.subject, wide: true, okText: '나에게 테스트 발송',
-        body: `${pv.empty ? '<p class="muted" style="margin:0 0 8px">지금은 보낼 내용이 없어서 자동 발송 때는 건너뛰어요. (모양 확인용)</p>' : ''}<iframe class="mail-pv" sandbox="" srcdoc="${esc(pv.html)}"></iframe>`,
-        async onOk() { const r = await call('admin.mailTest', { kind: b.dataset.pv }); toast(r.to.join(', ') + '(으)로 보냈어요.'); }
+        title: pv.subject, wide: true, okText: '테스트 발송',
+        body: `<div class="field" style="margin-bottom:10px"><label>테스트로 받을 메일 (받는 사람 목록에는 안 보내요)</label>
+            <input class="input" name="testTo" value="${esc(localStorage.getItem('wb.mailTestTo') || m.me || '')}" placeholder="내 메일 주소"></div>${pv.empty ? '<p class="muted" style="margin:0 0 8px">지금은 보낼 내용이 없어서 자동 발송 때는 건너뛰어요. (모양 확인용)</p>' : ''}<iframe class="mail-pv" sandbox="" srcdoc="${esc(pv.html)}"></iframe>`,
+        async onOk(f) {
+          const to = f.testTo.value.trim();
+          const r = await call('admin.mailTest', { kind: b.dataset.pv, to });
+          localStorage.setItem('wb.mailTestTo', to);
+          toast(r.to.join(', ') + '(으)로 테스트 메일을 보냈어요.');
+        }
       });
     });
   }
