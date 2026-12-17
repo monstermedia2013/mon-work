@@ -604,8 +604,11 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .hpst-opt.fin input:checked+span{border-color:#7CC79A;background:#E9F7EF;color:#17804A}
 .hpst-opt input:focus-visible+span{outline:2px solid var(--primary);outline-offset:1px}
 .pchip small.flg{color:#17804A;font-weight:600}
-.hp-line{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
-.hp-line .flag{padding:3px 8px;font-size:11.5px}
+.hp-line{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;margin-top:6px}
+.hp-line>*{flex:none}
+.hp-line>.grow{flex:1;min-width:4px}
+@media (max-width:1100px){.hp-line{flex-wrap:wrap}}
+.hp-line .flag{padding:3px 7px;font-size:11px}
 .hp-line .btn.sm{padding:4px 10px}
 .hp-line .pchips+.hp-line,.pchips+.hp-line{margin-top:8px}
 .hp-due{font-size:12.5px;color:var(--sub);white-space:nowrap}
@@ -613,6 +616,9 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .hp-due.rd-soon b{color:#C2410C}
 .hp-due.rd-over b{color:#D64545}
 .hp-due.done b{color:#17804A}
+.pk-row2{display:grid;grid-template-columns:130px 150px;align-items:center;gap:8px;margin-top:6px}
+.hp-dates{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.hp-dates .hp-due{font-size:11px;white-space:nowrap}
 </style>
 
 </head>
@@ -2607,6 +2613,16 @@ const Proj = {
     const n = Math.round((D.parse(x.reportDate) - D.parse(BOOT.today)) / 86400000);
     return n < 0 ? 'rd-over' : n <= 3 ? 'rd-soon' : '';
   },
+  /** 납품 예정일: 지나면 빨강, 7일 이내 주황 */
+  dueCls(x) {
+    if (!x.dueDate || x.status !== '진행중') return '';
+    const n = Math.round((D.parse(x.dueDate) - D.parse(BOOT.today)) / 86400000);
+    return n < 0 ? 'rd-over' : n <= 7 ? 'rd-soon' : '';
+  },
+  dueText(x) {
+    const n = Math.round((D.parse(x.dueDate) - D.parse(BOOT.today)) / 86400000);
+    return `${x.dueDate.slice(5).replace('-', '/')}${this.dueCls(x) ? (n < 0 ? ` · ${-n}일 지남` : n === 0 ? ' · 오늘' : ` · D-${n}`) : ''}`;
+  },
   reportText(x) {
     const n = Math.round((D.parse(x.reportDate) - D.parse(BOOT.today)) / 86400000);
     return `1차 ${x.reportDate.slice(5).replace('-', '/')}${this.reportCls(x) ? (n < 0 ? ` · ${-n}일 지남` : n === 0 ? ' · 오늘' : ` · D-${n}`) : ''}`;
@@ -2627,7 +2643,7 @@ const Proj = {
     const chip = w ? `<button type="button" class="pchip hp btnchip ${on ? '' : 'off'}" data-hpst="${esc(x.id)}" title="눌러서 진행 상태 변경">${chipIn}</button>` : `<span class="pchip hp ${on ? '' : 'off'}">${chipIn}</span>`;
     const flag = (k, label) => `<button type="button" class="flag ${x[k] ? 'on' : ''}" ${w && on ? `data-flag="${k}"` : 'disabled'}>${x[k] ? '✓ ' : ''}${label}</button>`;
     const right = on
-      ? `${x.reportDate ? `<span class="hp-due ${this.reportCls(x)}"><b>${esc(this.reportText(x))}</b></span>` : ''}${w ? `<button type="button" class="btn sm" data-hpdone="${esc(x.id)}">납품완료</button>` : ''}`
+      ? `<span class="hp-dates">${x.reportDate && HP_STAGES.indexOf(x.stage) < 3 ? `<span class="hp-due ${this.reportCls(x)}"><b>${esc(this.reportText(x))}</b></span>` : ''}${x.dueDate ? `<span class="hp-due ${this.dueCls(x)}">납품 예정 <b>${esc(this.dueText(x))}</b></span>` : ''}</span>${w ? `<button type="button" class="btn sm" data-hpdone="${esc(x.id)}">납품완료</button>` : ''}`
       : `<span class="hp-due done">납품 <b>${esc((x.end || '').slice(5).replace('-', '/'))}</b></span>`;
     return `<div class="hp-line" data-hp="${esc(x.id)}">${chip}${flag('seo', '검색등록완료')}${flag('mobile', '모바일최적화완료')}<span class="grow"></span>${right}</div>`;
   },
@@ -2680,6 +2696,7 @@ const Proj = {
                 <select class="input sm" data-owner>${this.staffOptions(hp ? hp.ownerId : this.defaultOwner('PROD'), 'PROD')}</select>
                 ${stSel(hp, ['진행중', '납품완료'])}
               </div>
+              <div class="pk-row2"><span class="pk-lbl">납품 예정일</span><input class="input sm" type="date" data-due value="${esc(hp ? hp.dueDate || '' : '')}"></div>
             </div>
           </div>
         </div>
@@ -2713,7 +2730,7 @@ const Proj = {
         });
         if ($('#pkHp', f).checked) {
           const r = $('#pkHpRows .pk-row', f);
-          items.push({ id: r.dataset.id, kind: 'HP', reportDate: $('[data-report]', r).value, ownerId: $('[data-owner]', r).value });
+          items.push({ id: r.dataset.id, kind: 'HP', reportDate: $('[data-report]', r).value, dueDate: $('[data-due]', f).value, ownerId: $('[data-owner]', r).value });
         }
         $$('[data-st]', f).forEach(s => {
           const x = g.items.find(i => i.id === s.dataset.st);
@@ -2770,7 +2787,7 @@ PAGES.projects = {
         box.innerHTML = `<div class="empty"><div class="big">📁</div>${items.length ? '조건에 맞는 프로젝트가 없어요.' : '등록된 프로젝트가 없어요.'}</div>`;
         return;
       }
-      box.innerHTML = `<table class="table hp-table"><colgroup><col style="width:180px"><col><col style="width:180px"><col style="width:84px"><col style="width:96px"></colgroup>
+      box.innerHTML = `<table class="table hp-table"><colgroup><col style="width:180px"><col><col style="width:160px"><col style="width:84px"><col style="width:96px"></colgroup>
         <thead><tr><th>업체명</th><th>계약 내용</th><th>참고사항</th><th class="c">계약일</th><th class="c"></th></tr></thead>
         <tbody>${rows.map(g => {
           const snsOn = g.items.filter(x => x.kind === 'SNS' && x.status === '진행중');
