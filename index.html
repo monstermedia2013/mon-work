@@ -604,6 +604,15 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .hpst-opt.fin input:checked+span{border-color:#7CC79A;background:#E9F7EF;color:#17804A}
 .hpst-opt input:focus-visible+span{outline:2px solid var(--primary);outline-offset:1px}
 .pchip small.flg{color:#17804A;font-weight:600}
+.hp-line{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
+.hp-line .flag{padding:3px 8px;font-size:11.5px}
+.hp-line .btn.sm{padding:4px 10px}
+.hp-line .pchips+.hp-line,.pchips+.hp-line{margin-top:8px}
+.hp-due{font-size:12.5px;color:var(--sub);white-space:nowrap}
+.hp-due b{color:var(--text)}
+.hp-due.rd-soon b{color:#C2410C}
+.hp-due.rd-over b{color:#D64545}
+.hp-due.done b{color:#17804A}
 </style>
 
 </head>
@@ -2611,6 +2620,17 @@ const Proj = {
       <button type="button" class="flag ${x.mobile ? 'on' : ''}" ${w ? 'data-flag="mobile"' : 'disabled'}>${x.mobile ? '✓ ' : ''}모바일최적화완료</button>
     </div>`;
   },
+  /** 프로젝트 표의 홈페이지 줄: [홈페이지·단계] [검색등록] [모바일] ··· [1차 보고] [납품완료] */
+  hpLine(x, w) {
+    const on = x.status === '진행중';
+    const chipIn = `${icon('globe', 13)} 홈페이지 <small class="st">${esc(on ? x.stage : x.status)}</small> <small class="own">${esc(x.owner)}</small>`;
+    const chip = w ? `<button type="button" class="pchip hp btnchip ${on ? '' : 'off'}" data-hpst="${esc(x.id)}" title="눌러서 진행 상태 변경">${chipIn}</button>` : `<span class="pchip hp ${on ? '' : 'off'}">${chipIn}</span>`;
+    const flag = (k, label) => `<button type="button" class="flag ${x[k] ? 'on' : ''}" ${w && on ? `data-flag="${k}"` : 'disabled'}>${x[k] ? '✓ ' : ''}${label}</button>`;
+    const right = on
+      ? `${x.reportDate ? `<span class="hp-due ${this.reportCls(x)}"><b>${esc(this.reportText(x))}</b></span>` : ''}${w ? `<button type="button" class="btn sm" data-hpdone="${esc(x.id)}">납품완료</button>` : ''}`
+      : `<span class="hp-due done">납품 <b>${esc((x.end || '').slice(5).replace('-', '/'))}</b></span>`;
+    return `<div class="hp-line" data-hp="${esc(x.id)}">${chip}${flag('seo', '검색등록완료')}${flag('mobile', '모바일최적화완료')}<span class="grow"></span>${right}</div>`;
+  },
   itemOrder(x) { return x.kind === 'HP' ? 99 : PROJ_SNS.indexOf(x.item); },
   chip(x) {
     const off = x.status !== '진행중';
@@ -2750,7 +2770,7 @@ PAGES.projects = {
         box.innerHTML = `<div class="empty"><div class="big">📁</div>${items.length ? '조건에 맞는 프로젝트가 없어요.' : '등록된 프로젝트가 없어요.'}</div>`;
         return;
       }
-      box.innerHTML = `<table class="table hp-table"><colgroup><col style="width:200px"><col><col style="width:220px"><col style="width:100px"><col style="width:190px"></colgroup>
+      box.innerHTML = `<table class="table hp-table"><colgroup><col style="width:180px"><col><col style="width:180px"><col style="width:84px"><col style="width:96px"></colgroup>
         <thead><tr><th>업체명</th><th>계약 내용</th><th>참고사항</th><th class="c">계약일</th><th class="c"></th></tr></thead>
         <tbody>${rows.map(g => {
           const snsOn = g.items.filter(x => x.kind === 'SNS' && x.status === '진행중');
@@ -2758,7 +2778,8 @@ PAGES.projects = {
           return `<tr>
             <td><span class="row" style="gap:4px">${w ? `<button class="linkbtn" data-edit="${esc(g.id)}">${esc(g.client)}</button>` : `<b>${esc(g.client)}</b>`}
               <button class="icon-btn sm" data-info="${esc(g.client)}" title="업체정보" aria-label="업체정보">${icon('building', 15)}</button></span></td>
-            <td><div class="pchips">${g.vis.map(x => x.kind === 'HP' && w ? Proj.chip(x).replace('<span class="pchip hp', `<button type="button" data-hpst="${esc(x.id)}" title="눌러서 상태 변경" class="pchip hp btnchip`).replace(/<\/span>$/, '</button>') : Proj.chip(x)).join('')}</div></td>
+            <td>${g.vis.some(x => x.kind === 'SNS') ? `<div class="pchips">${g.vis.filter(x => x.kind === 'SNS').map(x => Proj.chip(x)).join('')}</div>` : ''}
+              ${g.vis.filter(x => x.kind === 'HP').map(x => Proj.hpLine(x, w)).join('')}</td>
             <td class="pj-note">${g.memo ? esc(g.memo) : '<span class="muted">-</span>'}</td>
             <td class="c num">${esc(g.start.slice(2).replace(/-/g, '.'))}</td>
             <td class="c">${w ? `${snsOn.length ? `<button class="btn sm" data-end="${esc(snsOn.map(x => x.id).join(','))}" data-name="${esc(g.client)}">계약종료</button>` : ''}` : ''}</td>
@@ -2766,7 +2787,7 @@ PAGES.projects = {
         }).join('')}</tbody></table>`;
       $$('[data-edit]', box).forEach(b => b.onclick = () => Proj.edit(Proj.groups(items).find(g => g.id === b.dataset.edit), load));
       $$('[data-info]', box).forEach(b => b.onclick = () => ClientInfo.open('', null, b.dataset.info));
-      $$('.hp-steps', box).forEach(row => {
+      $$('.hp-line', box).forEach(row => {
         const x = items.find(i => i.id === row.dataset.hp);
         const save = async (patch, msg) => {
           const prev = Object.assign({}, x);
@@ -2786,30 +2807,30 @@ PAGES.projects = {
       $$('[data-hpst]', box).forEach(b => b.onclick = () => {
         const x = items.find(i => i.id === b.dataset.hpst);
         if (!x) return;
-        const cur = x.status === '진행중' ? x.stage : x.status;
+        const cur = x.status === '진행중' ? x.stage : '';
         openModal({
-          title: `${x.client} 홈페이지 상태`, okText: '저장',
-          body: `<div class="field"><label>상태</label><div class="hpst-opts">${HP_STAGES.concat(['납품완료']).map(o => `<label class="hpst-opt ${o === '납품완료' ? 'fin' : ''}"><input type="radio" name="st" value="${esc(o)}" ${o === cur ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div></div>
-            <div class="field"><label>완료 항목</label><div class="row" style="gap:16px">
-              <label class="chk"><input type="checkbox" name="seo" ${x.seo ? 'checked' : ''}> 검색등록완료</label>
-              <label class="chk"><input type="checkbox" name="mobile" ${x.mobile ? 'checked' : ''}> 모바일최적화완료</label></div></div>
-            <div class="field" id="hpEndF" style="display:${cur === '납품완료' ? 'block' : 'none'}"><label>납품일</label><input class="input" type="date" name="end" value="${esc(x.end || BOOT.today)}" style="width:180px"></div>`,
-          onOpen(f) {
-            $$('[name=st]', f).forEach(r => r.onchange = () => { $('#hpEndF', f).style.display = f.st.value === '납품완료' ? 'block' : 'none'; });
-          },
+          title: `${x.client} 홈페이지 진행 상태`, okText: '저장',
+          body: `${x.status !== '진행중' ? `<p class="muted" style="margin:0 0 10px;font-size:13px">지금 ${esc(x.status)} 상태예요. 단계를 고르면 다시 진행 중으로 바뀌어요.</p>` : ''}
+            <div class="hpst-opts">${HP_STAGES.map(o => `<label class="hpst-opt"><input type="radio" name="st" value="${esc(o)}" ${o === cur ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`,
           async onOk(f) {
             const v = f.st.value;
             if (!v) throw new Error('상태를 선택하세요.');
-            const flags = { seo: f.seo.checked, mobile: f.mobile.checked };
-            if (flags.seo !== !!x.seo || flags.mobile !== !!x.mobile || (v !== '납품완료' && v !== x.stage)) {
-              Object.assign(x, await call('proj.stage', Object.assign({ id: x.id }, flags, v !== '납품완료' ? { stage: v } : {})));
-            }
-            if (v === '납품완료') {
-              if (x.status !== '납품완료' || (f.end.value && f.end.value !== x.end)) items = (await call('proj.status', { ids: [x.id], status: '납품완료', end: f.end.value })).items;
-            } else if (x.status !== '진행중') {
-              items = (await call('proj.status', { ids: [x.id], status: '진행중' })).items;
-            }
+            if (x.status !== '진행중') items = (await call('proj.status', { ids: [x.id], status: '진행중' })).items;
+            const y = items.find(i => i.id === x.id);
+            if (y && y.stage !== v) Object.assign(y, await call('proj.stage', { id: x.id, stage: v }));
             draw(); toast(`${x.client}: ${v}`);
+          }
+        });
+      });
+      $$('[data-hpdone]', box).forEach(b => b.onclick = () => {
+        const x = items.find(i => i.id === b.dataset.hpdone);
+        if (!x) return;
+        openModal({
+          title: `${x.client} 홈페이지 납품완료`, okText: '납품완료',
+          body: `<div class="field"><label>납품일</label><input class="input" type="date" name="end" value="${esc(BOOT.today)}" required style="width:180px"></div>`,
+          async onOk(f) {
+            items = (await call('proj.status', { ids: [x.id], status: '납품완료', end: f.end.value })).items;
+            draw(); toast('납품완료로 바꿨어요.');
           }
         });
       });
