@@ -698,6 +698,37 @@ form>.request-state{padding:0 20px}
 .nav-ed-row .icon-btn{width:28px;height:28px;font-size:11px}
 .nav-ed-row .icon-btn:disabled{opacity:.3}
 .pk-dup{padding-left:18px;background:var(--line2);border-radius:8px}
+.psum2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:12px;margin-bottom:16px;align-items:stretch}
+.psum-l{display:flex;flex-direction:column;gap:12px}
+.psum-l .stat{margin:0}
+.rep-card{margin:0;min-width:0}
+.rep-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin-top:8px}
+.rep-row{display:grid;grid-template-columns:minmax(0,1fr) auto 112px;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;font-size:13px}
+.rep-row:nth-child(4n+1),.rep-row:nth-child(4n+2){background:#FAFBFC}
+.rep-row.done .rep-c{color:var(--sub)}
+.rep-c{font-weight:600}
+.rep-d{font-size:12.5px;color:var(--sub);white-space:nowrap}
+.rep-d.rd-soon{color:#C2410C;font-weight:700}
+.rep-d.rd-over{color:var(--danger);font-weight:700}
+.rep-chk{display:inline-flex;align-items:center;cursor:pointer}
+.rep-chk input{position:absolute;opacity:0;pointer-events:none}
+.rep-chk span{padding:3px 9px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--sub);background:#fff;white-space:nowrap}
+.rep-chk input:checked+span{background:#E8F6EF;border-color:#9ED8BC;color:#167A50;font-weight:700}
+.rep-chk input:checked+span::before{content:'✓ '}
+.rep-chk input:focus-visible+span{outline:2px solid var(--primary);outline-offset:1px}
+.rep-chk input:disabled+span{cursor:default;opacity:.7}
+.rep-date.input{height:28px;padding:0 6px;font-size:12.5px}
+@media (max-width:1300px){.rep-list{grid-template-columns:1fr}.rep-row:nth-child(4n+1),.rep-row:nth-child(4n+2){background:none}.rep-row:nth-child(odd){background:#FAFBFC}}
+@media (max-width:860px){.psum2{grid-template-columns:1fr}.psum-l{flex-direction:row}.psum-l .stat{flex:1}.rep-row{grid-template-columns:minmax(0,1fr) auto auto}.rep-row .rep-date:not(.input){display:none}.rep-row .rep-date.input{grid-column:1/-1;justify-self:end}}
+.rep-chip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;font-size:12.5px;color:var(--sub);white-space:nowrap;cursor:pointer}
+.rep-chip:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.rep-chip.on{background:#E8F6EF;border-color:#9ED8BC;color:#167A50;font-weight:700}
+.rep-chip:disabled{cursor:default;opacity:.7}
+.rep-done{position:relative;display:inline-flex;align-items:center;gap:2px}
+.rep-dpick{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.rep-x{border:0;background:transparent;color:var(--muted);width:20px;height:20px;border-radius:6px;display:grid;place-items:center;cursor:pointer}
+.rep-x:hover{background:#FDECEC;color:var(--danger)}
+.rep-row>.rep-chip,.rep-row>.rep-done,.rep-row>.rep-d.muted{justify-self:end}
 </style>
 
 </head>
@@ -749,7 +780,7 @@ const WRITE_FEEDBACK = {
   'hp.addManual': 'save', 'hp.complete': 'save', 'hp.decide': 'save', 'hp.deleteManual': 'delete',
   'hp.saveInfo': 'save', 'hp.setPaid': 'save', 'hp.undo': 'save',
   'pay.delete': 'delete', 'pay.save': 'save', 'prod.add': 'save', 'prod.delete': 'delete', 'prod.update': 'save',
-  'proj.client': 'save', 'proj.delete': 'delete', 'proj.goalSet': 'save', 'proj.save': 'save',
+  'proj.client': 'save', 'report.set': 'save', 'proj.delete': 'delete', 'proj.goalSet': 'save', 'proj.save': 'save',
   'proj.stage': 'save', 'proj.status': 'save',
   'sns.add': 'save', 'sns.carryOver': 'save', 'sns.copyLastWeek': 'save', 'sns.delete': 'delete', 'sns.update': 'save'
 };
@@ -2110,7 +2141,8 @@ PAGES['sns.person'] = {
     const mAdd = n => D.fmt(new Date(+month.slice(0, 4), +month.slice(5, 7) - 1 + n, 1)).slice(0, 7);
     const first = month + '-01', last = D.fmt(new Date(+month.slice(0, 4), +month.slice(5, 7), 0));
     const w = canWrite(owner) && !p.inactive;
-    const ctx = { tasks: [], comments: [], goals: {}, redraw: () => draw() };
+    const ctx = { tasks: [], comments: [], goals: {}, reports: { items: [], noReport: [] }, redraw: () => draw() };
+    const canRep = Proj.canEdit() && !p.inactive;
     el.innerHTML = `<div class="page-head"><div><h1>${esc(p.name)} 월간 업무</h1>
         ${Sns.dateNav(`${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
       <div class="row wrap">${people.length ? `<select class="input" id="ownerSel" style="width:auto" title="담당자 선택">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}${s.inactive ? ' (비활성)' : ''}</option>`).join('')}</select>` : ''}
@@ -2131,13 +2163,13 @@ PAGES['sns.person'] = {
     const draw = () => {
       const T = ctx.tasks;
       const dn = T.filter(t => t.done).length;
-      const noLink = T.filter(t => t.done && !t.link).length;
       const byType = Types.list('SNS').map(x => ({ t: x, n: T.filter(k => k.type === x.name).length, d: T.filter(k => k.type === x.name && k.done).length })).filter(x => x.n);
-      $('#pSum', el).innerHTML = `<div class="stats">
+      $('#pSum', el).innerHTML = `<div class="psum2"><div class="psum-l">
         <div class="card stat"><span>이번 달 업무</span><b>${T.length}<small>건</small></b></div>
-        <div class="card stat"><span>완료</span><b>${dn}<small>건 · ${T.length ? Math.round(dn / T.length * 100) : 0}%</small></b></div>
-        <div class="card stat"><span>유형별 완료</span><div class="row wrap" style="gap:6px">${byType.map(x => `<span class="pchip">${Types.badge('SNS', x.t.name)} <b>${x.d}</b><small>/${x.n}</small></span>`).join('') || '<span class="muted">-</span>'}</div></div>
-        <div class="card stat"><span>링크 없는 완료</span><b>${noLink}<small>건</small></b></div></div>`;
+        <div class="card stat"><span>완료</span><b>${dn}<small>건 · ${T.length ? Math.round(dn / T.length * 100) : 0}%</small></b>
+          <div class="row wrap" style="gap:6px;margin-top:4px">${byType.map(x => `<span class="pchip" title="${esc(x.t.name)}">${Types.badge('SNS', x.t.name)} <b>${x.d}</b><small>/${x.n}</small></span>`).join('') || '<span class="muted">-</span>'}</div></div>
+        </div><div class="card pad rep-card" id="pRep"></div></div>`;
+      drawReports();
       const head = `<div class="pcal-h"></div>${['월', '화', '수', '목', '금'].map(d => `<div class="pcal-h">${d}</div>`).join('')}`;
       const rows = weeks.map((mon, wi) => `<div class="pcal-wk">${wi + 1}주</div>` + [0, 1, 2, 3, 4].map(i => {
         const d = D.add(mon, i);
@@ -2180,11 +2212,51 @@ PAGES['sns.person'] = {
         }).join('')}</span></div>`;
       }).join('')}</div>` : '<div class="muted">이번 달 업무가 없어요.</div>');
     };
+    /** 업체별 보고일 + 보고서 전달완료 */
+    const drawReports = () => {
+      const box = $('#pRep', el);
+      if (!box) return;
+      const byClient = new Map();
+      Object.values(ctx.goals).filter(g => g.ownerId === owner && (g.status === '진행중' || (g.end && g.end >= g.to)))
+        .forEach(g => { if (!byClient.has(g.client) || g.to > byClient.get(g.client).to) byClient.set(g.client, g); });
+      const done = {}; ctx.reports.items.forEach(x => { done[x.client] = x; });
+      const noRep = new Set(ctx.reports.noReport || []);
+      const wd = d => '일월화수목금토'[D.dow(d)];
+      const rows = Array.from(byClient.values()).map(g => {
+        const nr = noRep.has(g.client);
+        const r = done[g.client];
+        const n = Math.round((D.parse(g.to) - D.parse(BOOT.today)) / 86400000);
+        const cls = nr || r ? '' : n < 0 ? 'rd-over' : n <= 3 ? 'rd-soon' : '';
+        return { g, nr, r, n, cls };
+      }).sort((a, b) => (a.nr - b.nr) || (a.g.to < b.g.to ? -1 : a.g.to > b.g.to ? 1 : a.g.client.localeCompare(b.g.client, 'ko')));
+      const sent = rows.filter(x => x.r).length, need = rows.filter(x => !x.nr).length;
+      box.innerHTML = `<div class="col-title">보고서 전달 <small class="muted">${+month.slice(5, 7)}월 · 전달 ${sent}/${need}</small></div>` + (rows.length ? `<div class="rep-list">${rows.map(({ g, nr, r, n, cls }) => `<div class="rep-row ${r ? 'done' : ''}">
+          <span class="rep-c ell" title="${esc(g.client)}">${esc(g.client)}</span>
+          ${nr ? '<span class="rep-d muted">보고 없음</span>' : `<span class="rep-d ${cls}" title="보고일 매월 ${g.reportDay || 25}일 (주말·공휴일이면 앞 평일)">${Goals.md(g.to)} (${wd(g.to)})${!r && cls ? ` · ${n < 0 ? -n + '일 지남' : n === 0 ? '오늘' : 'D-' + n}` : ''}</span>
+          ${r ? `<span class="rep-done"><button type="button" class="rep-chip on" data-repdate="${esc(g.client)}" title="전달일 바꾸기${r.by ? ' · ' + esc(r.by) : ''}" ${canRep ? '' : 'disabled'}>✓ ${Goals.md(r.date)} 전달</button><input type="date" class="rep-dpick" value="${esc(r.date)}" tabindex="-1" aria-hidden="true">${canRep ? `<button type="button" class="rep-x" data-repoff="${esc(g.client)}" title="전달완료 취소" aria-label="전달완료 취소">${icon('x', 12)}</button>` : ''}</span>`
+            : `<button type="button" class="rep-chip" data-rep="${esc(g.client)}" ${canRep ? '' : 'disabled'}>전달완료</button>`}`}
+        </div>`).join('')}</div>` : '<div class="muted">이번 달 맡은 SNS 계약이 없어요.</div>');
+      const setRep = async (client, date) => {
+        try {
+          const res = await call('report.set', { month, client, date }, date ? `${client} 보고서 전달완료` : `${client} 전달완료를 취소했어요.`);
+          ctx.reports.items = ctx.reports.items.filter(x => x.client !== client).concat(res.date ? [res] : []);
+        } catch (e) { fail(e); }
+        drawReports();
+      };
+      $$('[data-rep]', box).forEach(b => b.onclick = () => setRep(b.dataset.rep, BOOT.today));
+      $$('[data-repoff]', box).forEach(b => b.onclick = () => { if (confirm(`${b.dataset.repoff} 보고서 전달완료를 취소할까요?`)) setRep(b.dataset.repoff, ''); });
+      $$('[data-repdate]', box).forEach(b => {
+        const inp = b.nextElementSibling;
+        b.onclick = () => { try { inp.showPicker(); } catch (e) { inp.focus(); inp.click(); } };
+        inp.onchange = () => { if (inp.value) setRep(b.dataset.repdate, inp.value); };
+      });
+    };
     const load = async () => {
       try {
-        const [r, g] = await Promise.all([call('sns.view', { from: D.monday(first), to: D.add(weeks[weeks.length - 1], 4) }), Goals.map(month).catch(() => ({}))]);
+        const [r, g, rp] = await Promise.all([call('sns.view', { from: D.monday(first), to: D.add(weeks[weeks.length - 1], 4) }), Goals.map(month).catch(() => ({})),
+          call('report.list', { month }).catch(() => ({ items: [], noReport: [] }))]);
         ctx.tasks = r.tasks.filter(t => t.ownerId === owner && t.date >= first && t.date <= last);
-        ctx.comments = r.comments; ctx.goals = g;
+        ctx.comments = r.comments; ctx.goals = g; ctx.reports = rp;
         draw();
       } catch (e) { loadError($("#pcal", el), e, load); }
     };
