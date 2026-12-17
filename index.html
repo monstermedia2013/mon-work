@@ -120,7 +120,13 @@ textarea.input{height:auto;min-height:80px;padding:10px 12px;resize:vertical}
 .soon .ico{width:64px;height:64px;border-radius:18px;background:var(--primary-weak);color:var(--primary);display:grid;place-items:center;margin:0 auto 16px}
 
 /* ----- 토스트 / 모달 / 스켈레톤 ----- */
-.toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:100;align-items:center}
+.toasts{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:100;align-items:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
+.toast{overflow-wrap:anywhere}
+.toast.pending{display:flex;gap:10px;align-items:center}
+.toast.pending::before{content:"";width:16px;height:16px;flex:none;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:toast-spin .8s linear infinite}
+.toast.done{background:#176044}
+@keyframes toast-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.toast,.toast.pending::before{animation:none}}
 .toast{background:#1A1D23;color:#fff;padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-lg);font-weight:500;animation:pop .2s ease}
 .toast.err{background:var(--danger)}
 @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -633,7 +639,7 @@ form>.request-state{padding:0 20px}
   <main class="main" id="main"></main>
   <nav class="bottom-nav" id="bottomNav"></nav>
   <div class="login hide" id="login"></div>
-  <div class="toasts" id="toasts"></div>
+  <div class="toasts" id="toasts" role="status" aria-atomic="false"></div>
   <dialog class="modal" id="modal"></dialog>
   <script>
     window.BOOT = { appName: '몬스터미디어 업무보드', page: new URLSearchParams(location.search).get('page') || '' };
@@ -666,7 +672,49 @@ const Store = {
 };
 
 /** 서버 호출 → Promise. 로그인이 풀리면 로그인 화면으로 */
-function call(method, payload) {
+const WRITE_FEEDBACK = {
+  'admin.addUser': 'save', 'admin.approve': 'save', 'admin.deactivate': 'save', 'admin.ensureSchema': 'save',
+  'admin.reactivate': 'save', 'admin.reject': 'save', 'admin.resetPin': 'save',
+  'admin.saveSettings': 'save', 'admin.updateUser': 'save', 'admin.viewOrder': 'save',
+  'auth.changePin': 'save', 'auth.signup': 'save', 'clients.saveInfo': 'save',
+  'comments.add': 'save', 'comments.confirm': 'save', 'comments.confirmAll': 'save', 'comments.delete': 'delete',
+  'hp.addManual': 'save', 'hp.complete': 'save', 'hp.decide': 'save', 'hp.deleteManual': 'delete',
+  'hp.saveInfo': 'save', 'hp.setPaid': 'save', 'hp.undo': 'save',
+  'pay.delete': 'delete', 'pay.save': 'save', 'prod.add': 'save', 'prod.delete': 'delete', 'prod.update': 'save',
+  'proj.client': 'save', 'proj.delete': 'delete', 'proj.goalSet': 'save', 'proj.save': 'save',
+  'proj.stage': 'save', 'proj.status': 'save',
+  'sns.add': 'save', 'sns.carryOver': 'save', 'sns.copyLastWeek': 'save', 'sns.delete': 'delete', 'sns.update': 'save'
+};
+const notifiedErrors = new WeakSet();
+let modalWrite;
+
+function call(method, payload, message) {
+  const kind = WRITE_FEEDBACK[method];
+  if (!kind) return request(method, payload);
+  if (modalWrite && $('#modal')?.contains(modalWrite.form)) {
+    if (!modalWrite.notice) modalWrite.notice = writeNotice(kind);
+    const operation = modalWrite;
+    return request(method, payload).then(result => {
+      if (message) operation.message = typeof message === 'function' ? message(result) : message;
+      return result;
+    });
+  }
+  return withWriteNotice(kind, () => request(method, payload), message);
+}
+
+async function withWriteNotice(kind, run, message) {
+  const notice = writeNotice(kind);
+  try {
+    const result = await run();
+    notice.finish(typeof message === 'function' ? message(result) : message);
+    return result;
+  } catch (e) {
+    notice.error(e);
+    throw e;
+  }
+}
+
+function request(method, payload) {
   const onErr = msg => {
     if (msg.indexOf('로그인이 필요합니다') >= 0 && !Login.active) {
       Store.clear();
@@ -706,17 +754,52 @@ const Hist = {
   }
 };
 
+const toastContainer = $('#toasts');
+$('#modal').addEventListener('close', toastHost);
+
+function toastHost() {
+  const host = toastContainer;
+  const dialog = $('#modal[open]');
+  if (host.parentElement !== (dialog || document.body)) (dialog || document.body).appendChild(host);
+  return host;
+}
+
 function toast(msg, isErr) {
   const el = document.createElement('div');
   el.className = 'toast' + (isErr ? ' err' : '');
   el.textContent = msg;
-  $('#toasts').appendChild(el);
+  toastHost().appendChild(el);
   setTimeout(() => el.remove(), isErr ? 5000 : 2600);
+}
+
+function writeNotice(kind) {
+  const deleting = kind === 'delete';
+  const el = document.createElement('div');
+  el.className = 'toast pending';
+  el.textContent = deleting ? '삭제 중…' : '저장 중…';
+  toastHost().appendChild(el);
+  const slow = setTimeout(() => {
+    el.textContent = deleting ? '삭제 중 · 서버 응답을 기다리고 있어요…' : '저장 중 · 서버 응답을 기다리고 있어요…';
+  }, 8000);
+  const resolve = (message, error) => {
+    clearTimeout(slow);
+    el.className = error ? 'toast err' : 'toast done';
+    el.textContent = message;
+    setTimeout(() => el.remove(), error ? 5500 : 3000);
+  };
+  return {
+    finish(message) { resolve(message || (deleting ? '삭제되었습니다.' : '저장되었습니다.'), false); },
+    error(err) {
+      if (err instanceof Error) notifiedErrors.add(err);
+      resolve(err?.message || '서버에서 처리 결과를 확인하지 못했습니다.', true);
+    },
+    remove() { clearTimeout(slow); el.remove(); }
+  };
 }
 
 function fail(err) {
   console.error(err);
-  toast((err && err.message) || '오류가 발생했습니다.', true);
+  if (!err || !notifiedErrors.has(err)) toast((err && err.message) || '오류가 발생했습니다.', true);
 }
 
 const ICON = {
@@ -772,6 +855,7 @@ function has(role) { return BOOT.me.roles.indexOf(role) >= 0; }
 function openModal(opt) {
   const dlg = $('#modal');
   dlg.classList.toggle('wide', !!opt.wide);
+  if (dlg.contains(toastContainer)) document.body.appendChild(toastContainer);
   dlg.innerHTML = `
     <form method="dialog" id="modalForm">
       <div class="modal-head"><h2>${esc(opt.title)}</h2>
@@ -787,6 +871,9 @@ function openModal(opt) {
   $$('[data-close]', dlg).forEach(b => b.onclick = () => dlg.close());
   form.onsubmit = async ev => {
     ev.preventDefault();
+    if (modalWrite?.form === form) return;
+    const operation = { form, notice: null };
+    modalWrite = operation;
     const state = $('[data-form-state]', form);
     const controls = $$('button:not(:disabled)', form);
     controls.forEach(b => b.disabled = true);
@@ -795,18 +882,26 @@ function openModal(opt) {
     const preventClose = e => e.preventDefault();
     dlg.addEventListener('cancel', preventClose);
     try {
-      if ((await opt.onOk(form)) === false) { state.textContent = ''; return; }
+      if ((await opt.onOk(form)) === false) {
+        operation.notice?.remove();
+        state.textContent = '';
+        return;
+      }
+      operation.notice?.finish(operation.message);
       dlg.close();
     } catch (e) {
+      operation.notice?.error(e);
       state.classList.add('request-error');
       state.textContent = e.message || '처리 결과를 확인하지 못했습니다.';
     } finally {
+      if (modalWrite === operation) modalWrite = null;
       dlg.removeEventListener('cancel', preventClose);
       controls.forEach(b => b.disabled = false);
     }
   };
   if (opt.onOpen) opt.onOpen(form);
   dlg.showModal();
+  if (toastContainer.childElementCount) toastHost();
   const first = $('input:not([type=checkbox]):not([type=hidden]),select,textarea', form);
   if (first) first.focus();
 }
@@ -1170,7 +1265,7 @@ function myMenu() {
       if (!f.oldPin.value || !f.p1.value) throw new Error('PIN을 입력하세요.');
       if (f.p1.value !== f.p2.value) throw new Error('새 PIN이 서로 다릅니다.');
       await call('auth.changePin', { oldPin: f.oldPin.value, newPin: f.p1.value });
-      toast('PIN을 바꿨습니다.');
+
     }
   });
 }
@@ -1251,7 +1346,7 @@ const ViewOrder = {
       async onOk() {
         const r = await call('admin.viewOrder', { order: list ? list.map(s => s.id) : [] });
         BOOT.viewOrder = r.order;
-        toast('담당자 순서를 저장했어요.');
+
         setTimeout(() => App.go(App.page, App.params || {}), 0);
       }
     });
@@ -1380,6 +1475,7 @@ const Thread = {
   async open(opt) {
     const dlg = $('#modal');
     dlg.classList.remove('wide');
+    if (dlg.contains(toastContainer)) document.body.appendChild(toastContainer);
     dlg.innerHTML = `<div class="modal-head"><div><h2>${esc(opt.title)}</h2>${opt.sub ? `<div class="sub" style="font-size:13px">${esc(opt.sub)}</div>` : ''}</div>
       <span class="grow"></span>${opt.headBtns || ''}<button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
       <div class="modal-body">${opt.top || ''}<div class="thread" id="thr">${skeleton(3)}</div>
@@ -1388,6 +1484,7 @@ const Thread = {
       <button class="btn primary" id="thrSend">보내기</button></div></div>`;
     $$('[data-close]', dlg).forEach(b => b.onclick = () => dlg.close());
     dlg.showModal();
+    if (toastContainer.childElementCount) toastHost();
     if (opt.onTop) opt.onTop(dlg);
     let parentId = '';
     const draw = list => {
@@ -1509,6 +1606,7 @@ const Inbox = {
     const data = BOOT.inbox || { items: [] };
     const dlg = $('#modal');
     dlg.classList.remove('wide');
+    if (dlg.contains(toastContainer)) document.body.appendChild(toastContainer);
     dlg.innerHTML = `<div class="modal-head"><h2>받은 코멘트</h2>
       <button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
       <div class="modal-body">${data.items.length ? data.items.map(c => `<div class="cmt ${c.ceo ? 'ceo' : ''}">
@@ -1621,7 +1719,7 @@ const Sns = {
     try {
       Object.assign(t, await call('sns.update', { id, patch: { link } }));
       ctx.redraw();
-      if (link) toast('링크를 저장했습니다.');
+
     } catch (e) { fail(e); }
   },
 
@@ -1668,7 +1766,7 @@ const Sns = {
           try {
             await call('sns.delete', { id: t.id });
             ctx.tasks.splice(ctx.tasks.indexOf(t), 1);
-            $('#modal').close(); ctx.redraw(); toast('삭제했습니다.');
+            $('#modal').close(); ctx.redraw();
           } catch (e) { fail(e); }
         };
         $('#cmtTask', f).onclick = () => { $('#modal').close(); this.thread(ctx, t.id); };
@@ -1681,7 +1779,7 @@ const Sns = {
         } }));
         if (newClient) BOOT.clients.push({ name: client, team: 'SNS' });
         ctx.redraw();
-        toast('저장했습니다.');
+
       }
     });
   },
@@ -1772,7 +1870,7 @@ PAGES['sns.today'] = {
       $$('[data-carry]', board).forEach(b => b.onclick = async () => {
         const n = ctx.tasks.filter(t => t.ownerId === b.dataset.carry && t.date === date && !t.done).length;
         if (!confirm(`미완료 ${n}건을 ${D.label(D.nextBiz(date))}로 넘길까요?`)) return;
-        try { const r = await call('sns.carryOver', { ownerId: b.dataset.carry, date }); toast(`${r.moved}건을 ${D.label(r.to)}로 넘겼어요.`); load(); }
+        try { await call('sns.carryOver', { ownerId: b.dataset.carry, date }, r => `${r.moved}건을 ${D.label(r.to)}로 넘겼어요.`); load(); }
         catch (e) { fail(e); }
       });
     };
@@ -1812,7 +1910,7 @@ PAGES['sns.week'] = {
     if (cw) cw.onclick = async () => {
       if (!confirm('지난주 내 업무(업체·유형)를 이번 주 같은 요일에 복사할까요? 완료 체크와 링크는 비워집니다.')) return;
       cw.disabled = true;
-      try { const r = await call('sns.copyLastWeek', { weekStart: mon }); toast(`${r.added}건을 불러왔어요.`); load(); }
+      try { await call('sns.copyLastWeek', { weekStart: mon }, r => `${r.added}건을 불러왔어요.`); load(); }
       catch (e) { fail(e); }
       cw.disabled = false;
     };
@@ -2066,7 +2164,7 @@ const Prod = {
           const save = async () => {
             const v = inp.value.trim();
             if (!v || v === t.text) return back();
-            try { Object.assign(t, await call('prod.update', { id: t.id, patch: { text: v } })); back(); ctx.redraw(); toast('저장했어요.'); } catch (e) { fail(e); }
+            try { Object.assign(t, await call('prod.update', { id: t.id, patch: { text: v } })); back(); ctx.redraw(); } catch (e) { fail(e); }
           };
           $('#teSave', dlg).onclick = save;
           $('#teCancel', dlg).onclick = back;
@@ -2075,7 +2173,7 @@ const Prod = {
         };
         $('#teDel', dlg).onclick = async () => {
           if (!confirm(`"${t.text}" 삭제할까요?`)) return;
-          try { await call('prod.delete', { id: t.id }); ctx.tasks.splice(ctx.tasks.indexOf(t), 1); ctx.redraw(); dlg.close(); toast('삭제했어요.'); } catch (e) { fail(e); }
+          try { await call('prod.delete', { id: t.id }); ctx.tasks.splice(ctx.tasks.indexOf(t), 1); ctx.redraw(); dlg.close(); } catch (e) { fail(e); }
         };
       },
       onChange: list => { ctx.comments = ctx.comments.filter(c => !(c.kind === '업무' && c.targetId === id)).concat(list); ctx.redraw(); }
@@ -2453,9 +2551,9 @@ PAGES['prod.homepage'] = {
   },
 
   bind(body, rows, set, draw) {
-    const run = async (sel, p, message) => {
+    const run = async (sel, p) => {
       sel.disabled = true;
-      try { set(await p); if (message) toast(message); } catch (e) { fail(e); draw(); }
+      try { set(await p); } catch (e) { fail(e); draw(); }
     };
     $$('.hp-tr', body).forEach(tr => {
       const r = rows[+tr.dataset.i], it = r.it;
@@ -2467,9 +2565,13 @@ PAGES['prod.homepage'] = {
           // 이미 갱신완료한 건: 결정을 바꾸면 갱신완료를 취소하고 새 결정으로
           if (v === r.h.decision) return;
           if (!confirm(`${it.client} (${it.kind})\n갱신 완료를 취소하고 '${v}'(으)로 바꿀까요?\n종료일이 ${r.h.before}(으)로 돌아가요.`)) return draw();
-          return run(dec, call('hp.undo', { id: r.h.id, row: r.h.row }).then(() => call('hp.decide', { id: it.id, decision: v })).then(d => { toast(`${it.client}: ${v}`); return d; }));
+          return run(dec, withWriteNotice('save', async () => {
+            await request('hp.undo', { id: r.h.id, row: r.h.row });
+            try { return await request('hp.decide', { id: it.id, decision: v }); }
+            catch (e) { throw new Error('기존 갱신 완료는 취소됐어요. 새 갱신 결정은 반영 여부를 확인해주세요. ' + e.message); }
+          }));
         }
-        run(dec, call('hp.decide', { id: it.id, decision: v }).then(d => { toast(`${it.client}: ${v}`); return d; }));
+        run(dec, call('hp.decide', { id: it.id, decision: v }));
       };
       const prog = $('[data-prog]', tr);
       if (prog) prog.onchange = () => {
@@ -2479,20 +2581,20 @@ PAGES['prod.homepage'] = {
           if (!it.expiry) { toast('종료일이 비어 있어요. 시트에서 날짜를 먼저 넣어주세요.', true); return draw(); }
           const nx = it.newExpiry || Hp.addMonths(it.expiry, it.months || 12);
           if (!confirm(`${it.client} (${it.kind})\n종료일 ${it.expiry} → ${nx} 로 갱신 완료 처리할까요?`)) return draw();
-          return run(prog, call('hp.complete', { id: it.id, newExpiry: nx }).then(d => { toast('갱신 완료로 저장했어요.'); return d; }));
+          return run(prog, call('hp.complete', { id: it.id, newExpiry: nx }, '갱신 완료로 저장되었습니다.'));
         }
         if (r.prog === '갱신완료') {
           if (!r.h) return draw();
           if (!confirm(`${it.client} 갱신 완료를 취소할까요?\n종료일이 ${r.h.before}(으)로 돌아가고 그 갱신이력 줄이 지워져요.`)) return draw();
-          return run(prog, call('hp.undo', { id: r.h.id, row: r.h.row }).then(d => { toast('갱신 완료를 취소했어요.'); return d; }));
+          return run(prog, call('hp.undo', { id: r.h.id, row: r.h.row }, '갱신 완료를 취소했습니다.'));
         }
         // 대기 ↔ 확인완료 : 결정 값으로
-        run(prog, call('hp.decide', { id: it.id, decision: v === '확인완료' ? '갱신불필요' : '미검토' }), '진행 상태를 저장했어요.');
+        run(prog, call('hp.decide', { id: it.id, decision: v === '확인완료' ? '갱신불필요' : '미검토' }));
       };
       const memo = $('[data-memo]', tr);
-      if (memo) memo.onchange = () => run(memo, call('hp.saveInfo', { id: it.id, memo: memo.value }), '이슈를 저장했어요.');
+      if (memo) memo.onchange = () => run(memo, call('hp.saveInfo', { id: it.id, memo: memo.value }));
       const paid = $('[data-paid]', tr);
-      if (paid) paid.onchange = () => run(paid, r.h ? call('hp.setPaid', { row: r.h.row, id: r.h.id, paidAt: paid.value }) : call('hp.saveInfo', { id: it.id, paidAt: paid.value }), '수금날짜를 저장했어요.');
+      if (paid) paid.onchange = () => run(paid, r.h ? call('hp.setPaid', { row: r.h.row, id: r.h.id, paidAt: paid.value }) : call('hp.saveInfo', { id: it.id, paidAt: paid.value }));
     });
   },
 
@@ -2514,14 +2616,14 @@ PAGES['prod.homepage'] = {
         const del = f.querySelector('[data-hpdel]');
         if (del) del.onclick = async () => {
           if (!confirm(`${it.client} (${it.kind}) 항목을 삭제할까요?`)) return;
-          try { set(await call('hp.deleteManual', { id: it.id })); toast('삭제했어요.'); $('#modal').close(); } catch (e) { fail(e); }
+          try { set(await call('hp.deleteManual', { id: it.id })); $('#modal').close(); } catch (e) { fail(e); }
         };
       },
       async onOk(f) {
         if (!f.client.value.trim()) throw new Error('업체명을 입력하세요.');
         if (!f.expiry.value) throw new Error('종료일을 입력하세요.');
         set(await call('hp.saveInfo', { id: it.id, client: f.client.value.trim(), kind: f.kind.value, domain: f.domain.value.trim(), expiry: f.expiry.value, memo: f.memo.value }));
-        toast('저장했어요.');
+
       }
     });
   },
@@ -2548,7 +2650,7 @@ PAGES['prod.homepage'] = {
           if (!confirm(`이미 같은 항목이 있어요:\n${e.message.slice(4)}\n\n그래도 등록할까요?`)) throw new Error('등록을 취소했어요.');
           set(await call('hp.addManual', Object.assign({ force: true }, data)));
         }
-        toast('등록했어요.');
+
       }
     });
   }
@@ -2650,13 +2752,13 @@ PAGES.payments = {
         const del = $('#payDel', f);
         if (del) del.onclick = async () => {
           if (!confirm('삭제할까요? 해지만 했다면 "사용 중"을 끄는 걸 추천해요.')) return;
-          try { set(await call('pay.delete', { id: p.id })); $('#modal').close(); toast('삭제했어요.'); } catch (e) { fail(e); }
+          try { set(await call('pay.delete', { id: p.id })); $('#modal').close(); } catch (e) { fail(e); }
         };
       },
       async onOk(f) {
         set(await call('pay.save', { id: p ? p.id : '', service: f.service.value, amount: f.amount.value, currency: f.currency.value,
           cycle: f.cycle.value, day: f.day.value.trim(), memo: f.memo.value, active: f.active.checked }));
-        toast('저장했어요.');
+
       }
     });
   }
@@ -2798,7 +2900,7 @@ const Proj = {
         const del = $('#pjDel', f);
         if (del) del.onclick = async () => {
           if (!confirm(`${g.client} 프로젝트를 삭제할까요?\n계약종료·납품완료로 두면 기록이 남아요. 삭제하면 되돌릴 수 없어요.`)) return;
-          try { await call('proj.delete', { groupId: g.id }); $('#modal').close(); toast('삭제했어요.'); reload(); } catch (e) { fail(e); }
+          try { await call('proj.delete', { groupId: g.id }); $('#modal').close(); reload(); } catch (e) { fail(e); }
         };
       },
       async onOk(f) {
@@ -2827,7 +2929,7 @@ const Proj = {
           throw new Error('기본 정보는 저장했어요. 상태 변경 ' + applied + '/' + status.length + '건 확인 · ' + e.message + '. 목록을 확인한 뒤 편집을 다시 열어주세요.');
         }
         if (isNew && !(BOOT.clients || []).some(c => c.name === f.client.value.trim())) BOOT.clients.push({ name: f.client.value.trim(), team: '공통' });
-        toast(isNew ? '등록했어요.' : '저장했어요.');
+
         reload();
       }
     });
@@ -2906,7 +3008,7 @@ PAGES.projects = {
         const save = async (patch, msg) => {
           const prev = Object.assign({}, x);
           Object.assign(x, patch); draw();
-          try { Object.assign(x, await call('proj.stage', Object.assign({ id: x.id }, patch))); draw(); toast(msg); }
+          try { Object.assign(x, await call('proj.stage', Object.assign({ id: x.id }, patch), msg)); draw(); }
           catch (e) { Object.assign(x, prev); draw(); fail(e); }
         };
         $$('[data-stage]', row).forEach(b => b.onclick = () => b.dataset.stage !== x.stage && save({ stage: b.dataset.stage }, `${x.client}: ${b.dataset.stage}`));
@@ -2916,7 +3018,7 @@ PAGES.projects = {
         });
       });
       const setSt = async (ids, status, msg) => {
-        try { items = (await call('proj.status', { ids, status })).items; draw(); toast(msg); } catch (e) { fail(e); }
+        try { items = (await call('proj.status', { ids, status }, msg)).items; draw(); } catch (e) { fail(e); }
       };
       $$('[data-hpst]', box).forEach(b => b.onclick = () => {
         const x = items.find(i => i.id === b.dataset.hpst);
@@ -2938,13 +3040,13 @@ PAGES.projects = {
             if (v === '납품완료') {
               if (!f.end.value) throw new Error('납품일을 선택하세요.');
               items = (await call('proj.status', { ids: [x.id], status: '납품완료', end: f.end.value })).items;
-              draw(); toast(`${x.client}: 납품완료`);
+              draw();
               return;
             }
             if (x.status !== '진행중') items = (await call('proj.status', { ids: [x.id], status: '진행중' })).items;
             const y = items.find(i => i.id === x.id);
             if (y && y.stage !== v) Object.assign(y, await call('proj.stage', { id: x.id, stage: v }));
-            draw(); toast(`${x.client}: ${v}`);
+            draw();
           }
         });
       });
@@ -3022,8 +3124,9 @@ Goals.adjust = function (x, month, reload) {
     async onOk(f) {
       if (!w) return;
       const scope = ($('#adjScope .on', f) || {}).dataset.v || '이번달';
-      await call('proj.goalSet', { id: x.id, month, target: f.target.value.trim(), scope, reason: f.reason.value });
-      toast(`${m}월 목표를 ${f.target.value.trim()}건으로 조정했어요.`);
+      await call('proj.goalSet', { id: x.id, month, target: f.target.value.trim(), scope, reason: f.reason.value },
+        m + '월 목표를 ' + f.target.value.trim() + '건으로 조정했어요.');
+
       reload();
     }
   });
@@ -3126,7 +3229,7 @@ const ClientInfo = {
         <div class="field"><label>업체 정보</label><textarea class="input info-edit" name="info" rows="16" placeholder="특징, 이슈, 보유 장비, 강조할 점 등 자유롭게">${esc(c.info)}</textarea></div>`,
       async onOk(f) {
         const r = await call('clients.saveInfo', { id: c.id || '', name: f.name.value, info: f.info.value });
-        toast(isNew ? '등록했어요.' : '저장했어요.');
+
         if (isNew) BOOT.clients.push({ name: f.name.value.trim(), team: '공통' });
         reload();
         setTimeout(() => ClientInfo.open(r.id, reload), 0);
@@ -3256,7 +3359,7 @@ PAGES.clients = {
           if (adds.some(a => a.kind === 'SNS' && !a.item)) throw new Error('추가한 줄의 채널을 선택하세요.');
           if (adds.some(a => !a.ownerId)) throw new Error('추가한 줄의 담당자를 선택하세요.');
           await call('proj.client', { client: c.name, reportDay: f.rd.value.trim(), noReport: f.norep.checked, start: f.start.value, end: f.end ? f.end.value : '', items: owners, removes, adds });
-          toast('저장했어요.');
+
           load();
         }
       });
@@ -3278,7 +3381,7 @@ PAGES.clients = {
           const hp = picked.filter(i => i.dataset.kind === 'HP').map(i => i.value);
           if (sns.length) await call('proj.status', { ids: sns, status: '계약종료', end: f.end.value });
           if (hp.length) await call('proj.status', { ids: hp, status: '납품완료', end: f.end.value });
-          toast(`${name} 계약을 ${dot(f.end.value)}로 종료했어요.`);
+
           load();
         }
       });
@@ -3356,7 +3459,7 @@ function drawPending(box, list, reload) {
     openModal({
       title: '가입 신청 거절', danger: true, okText: '거절',
       body: `<p><b>${esc(r.name)}</b> (${esc(r.email)}) 님의 신청을 거절할까요?</p>`,
-      async onOk() { await call('admin.reject', { requestId: r.id }); toast('거절했습니다.'); reload(); }
+      async onOk() { await call('admin.reject', { requestId: r.id }); reload(); }
     });
   });
 }
@@ -3392,8 +3495,9 @@ function drawActive(box, list, reload) {
           <select class="input" name="to"><option value="">인계하지 않음</option>
           ${others.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select></div>` : ''}`,
       async onOk(f) {
-        const r = await call('admin.deactivate', { id: u.id, transferTo: f.to ? f.to.value : '' });
-        toast(r.moved ? `비활성 처리했고 목표 ${r.moved}건을 인계했습니다.` : '비활성 처리했습니다.');
+        const r = await call('admin.deactivate', { id: u.id, transferTo: f.to ? f.to.value : '' },
+          result => result.moved ? '비활성 처리했고 목표 ' + result.moved + '건을 인계했습니다.' : '비활성 처리했습니다.');
+
         if (r.warning) toast(r.warning, true);
         reload();
       }
@@ -3413,8 +3517,7 @@ function drawInactive(box, list, reload) {
     b.disabled = true;
     try {
       const u = list.find(x => x.id === b.dataset.on);
-      const r = await call('admin.reactivate', { id: u.id });
-      toast('다시 활성화했습니다.');
+      const r = await call('admin.reactivate', { id: u.id }, '다시 활성화했습니다.');
       if (r.needPin) pinModal(u, reload); else reload();
     } catch (e) { fail(e); b.disabled = false; }
   });
@@ -3429,7 +3532,7 @@ function pinModal(u, reload) {
       <div class="field"><label>새 PIN (숫자 4~8자리)</label><input class="input" name="pin" inputmode="numeric" maxlength="8" required></div>`,
     async onOk(f) {
       await call('admin.resetPin', { id: u.id, pin: f.pin.value });
-      toast('PIN을 설정했습니다.');
+
       reload();
     }
   });
@@ -3466,10 +3569,10 @@ function userModal(u, reload) {
         name: f.name.value, team: f.team.value, email: f.email.value,
         roles: $$('input[name=role]:checked', f).map(x => x.value)
       };
-      if (u.mode === 'approve') await call('admin.approve', Object.assign(p, { requestId: u.requestId }));
+      if (u.mode === 'approve') await call('admin.approve', Object.assign(p, { requestId: u.requestId }), '승인했습니다. 이제 로그인 화면에 이름이 보여요.');
       else if (u.mode === 'add') await call('admin.addUser', Object.assign(p, { pin: f.pin.value }));
       else await call('admin.updateUser', Object.assign(p, { id: u.id, color: f.color.value }));
-      toast(u.mode === 'approve' ? '승인했습니다. 이제 로그인 화면에 이름이 보여요.' : '저장했습니다.');
+
       reload();
     }
   });
@@ -3527,7 +3630,7 @@ PAGES['admin.settings'] = {
       </div></div>`;
 
     const save = async (patch, msg) => {
-      try { s = await call('admin.saveSettings', patch); toast(msg || '저장했어요.'); return true; } catch (e) { fail(e); return false; }
+      try { s = await call('admin.saveSettings', patch, msg); return true; } catch (e) { fail(e); return false; }
     };
     $('#saveCeo', box).onclick = () => save({ CEO_EMAIL: $('#ceoEmail', box).value });
     const drawHol = () => {
@@ -3552,7 +3655,7 @@ PAGES['admin.settings'] = {
     $('#saveLedger', box).onclick = () => save({ PROD_LEDGER_SHEET_ID: $('#ledgerId', box).value });
     $('#ensure', box).onclick = async e => {
       e.target.disabled = true;
-      try { await call('admin.ensureSchema'); toast('DB 구조 점검을 마쳤습니다.'); } catch (err) { fail(err); }
+      try { await call('admin.ensureSchema', {}, 'DB 구조 점검을 마쳤습니다.'); } catch (err) { fail(err); }
       e.target.disabled = false;
     };
     $$('[data-copy]', box).forEach(b => b.onclick = () => {
