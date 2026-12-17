@@ -574,11 +574,23 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .vo-row .icon-btn[disabled]{opacity:.3}
 .ci-rd{flex:none;font-size:12.5px;color:var(--sub)}
 .ci-rd b{color:var(--text)}
-.ci-owners{display:flex;flex-direction:column;gap:6px}
+.ci-owners{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .ci-orow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 8px;background:#F7F8FA;border-radius:10px}
-.ci-orow select{width:160px}
+.ci-orow select[data-owner]{width:130px}
 .ci-endbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
 .goal-client .gper{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:2px}
+.ci-top{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.ci-top .field{min-width:170px}
+.ci-rdin{display:flex;align-items:center;gap:8px}
+.ci-rdin .input{width:70px}
+.ci-rdin .chk{margin-left:6px;white-space:nowrap}
+.ci-ohead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ci-ohead label{margin:0}
+.ci-orow.new{gap:6px;justify-content:flex-start;background:#EEF4FF}
+.ci-orow.new [data-nitem]{width:92px}
+.ci-orow.new [data-ntarget]{width:56px}
+.ci-orow.new [data-nowner]{flex:1;min-width:0}
+@media (max-width:640px){.ci-owners{grid-template-columns:1fr}}
 </style>
 
 </head>
@@ -2883,7 +2895,7 @@ PAGES['sns.goals'] = {
             <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}</h3>
               <span class="sub">업체 ${clients.length}곳 · 목표 ${tgt}건 중 ${dn}건 완료</span></div>${ring(dn, tgt, 56)}</div>
             <div class="goal-rows">${clients.map(([c, xs]) => `<div class="goal-row">
-              <div class="goal-client">${esc(c)}${xs.some(x => x.status !== '진행중') ? ' <small class="muted">종료</small>' : ''}<small class="gper" title="보고일 ${xs[0].reportDay}일 기준 목표 기간">${esc(Goals.md(xs[0].from))} ~ ${esc(Goals.md(xs[0].to))}</small></div>
+              <div class="goal-client">${esc(c)}${xs.some(x => x.status !== '진행중') ? ' <small class="muted">종료</small>' : ''}<small class="gper" title="${xs[0].reportDay ? `보고일 ${xs[0].reportDay}일 기준 목표 기간` : '보고 없음: 달력 한 달'}">${esc(Goals.md(xs[0].from))} ~ ${esc(Goals.md(xs[0].to))}</small></div>
               <div class="goal-cells">${xs.sort((a, b) => PROJ_SNS.indexOf(a.item) - PROJ_SNS.indexOf(b.item)).map(x => {
                 const t = Types.get('SNS', x.item);
                 const pc = x.target ? Math.min(100, Math.round(x.done / x.target * 100)) : 0;
@@ -2988,7 +3000,7 @@ PAGES.clients = {
             ? `<span class="pchip hp">${icon('globe', 13)} 홈페이지</span>`
             : `<span class="pchip">${Types.badge('SNS', x.item)} ${esc(x.item)} <b>${esc(String(x.target))}</b></span>`).join('') : '<span class="muted">계약 없음</span>'}</div></div>
           <div class="ci-line"><span class="k">담당자</span><span class="grow">${s.owners.length ? esc(s.owners.join(', ')) : '<span class="muted">-</span>'}</span>
-            ${s.mine.some(x => x.kind === 'SNS') ? `<span class="ci-rd" title="주말·공휴일이면 앞 평일">보고일 <b>매월 ${c.reportDay || 25}일</b>${c.reportDay ? '' : ' <small class="muted">기본</small>'}</span>` : ''}</div>
+            ${s.mine.some(x => x.kind === 'SNS') ? `${c.noReport ? '<span class="ci-rd">보고 <b>없음</b></span>' : `<span class="ci-rd" title="주말·공휴일이면 앞 평일">보고일 <b>매월 ${c.reportDay || 25}일</b></span>`}` : ''}</div>
           <div class="ci-line"><span class="k">계약기간</span><span class="num">${s.start ? `${dot(s.start)} ~ ${s.end ? dot(s.end) : ''}` : '<span class="muted">-</span>'}</span></div>
           <div class="ci-foot">
             <button class="btn sm" data-ci="${esc(c.id)}" data-has="${c.hasInfo ? 1 : ''}">${icon('building', 14)} 업체정보${c.hasInfo ? '' : ' <small class="muted">비어있음</small>'}</button>
@@ -3011,24 +3023,49 @@ PAGES.clients = {
       const ended = !s.on.length && s.mine.length;
       openModal({
         title: `${c.name} 계약 수정`, okText: '저장', wide: true,
-        body: `<div class="row" style="gap:12px;flex-wrap:wrap">
-            <div class="field" style="width:150px"><label>보고일 (매월)</label><input class="input" name="rd" inputmode="numeric" placeholder="25" value="${esc(String(c.reportDay || ''))}"></div>
-            <div class="field" style="width:170px"><label>계약 시작일</label><input class="input" type="date" name="start" value="${esc(s.start)}"></div>
-            ${ended ? `<div class="field" style="width:170px"><label>계약 종료일</label><input class="input" type="date" name="end" value="${esc(s.end)}"></div>` : ''}
+        body: `<div class="ci-top">
+            <div class="field"><label>계약 시작일</label><input class="input" type="date" name="start" value="${esc(s.start)}"></div>
+            ${ended ? `<div class="field"><label>계약 종료일</label><input class="input" type="date" name="end" value="${esc(s.end)}"></div>` : ''}
+            <div class="field"><label>보고일 (매월)</label><div class="ci-rdin"><input class="input" name="rd" inputmode="numeric" placeholder="25" value="${esc(String(c.reportDay || ''))}" ${c.noReport ? 'disabled' : ''}><span>일</span>
+              <label class="chk"><input type="checkbox" name="norep" ${c.noReport ? 'checked' : ''}> 없음</label></div></div>
           </div>
-          <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">보고일이 주말·공휴일이면 앞 평일이 마감이에요. 비워두면 25일. SNS 목표는 지난달 마감 다음 날부터 이번 달 마감까지 세요.</p>
-          <div class="field"><label>담당자</label>${items.length ? `<div class="ci-owners">${items.map(x => `<div class="ci-orow">
+          <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">보고일이 주말·공휴일이면 앞 평일이 마감이에요. 비워두면 25일. 보고 없음이면 목표를 1일~말일로 세요.</p>
+          <div class="field"><div class="ci-ohead"><label>담당자</label><button type="button" class="btn sm" id="ceAdd">${icon('plus', 14)} 추가</button></div>
+            <div class="ci-owners" id="ceOwners">${items.map(x => `<div class="ci-orow">
               ${x.kind === 'HP' ? `<span class="pchip hp">${icon('globe', 13)} 홈페이지</span>` : `<span class="pchip">${Types.badge('SNS', x.item)} ${esc(x.item)} <b>${esc(String(x.target))}</b></span>`}
-              <select class="input sm" data-owner="${esc(x.id)}">${Proj.staffOptions(x.ownerId, x.kind === 'HP' ? 'PROD' : 'SNS')}</select></div>`).join('')}</div>` : '<div class="muted">계약 항목이 없어요. 프로젝트에서 등록하세요.</div>'}</div>
+              <select class="input sm" data-owner="${esc(x.id)}">${Proj.staffOptions(x.ownerId, x.kind === 'HP' ? 'PROD' : 'SNS')}</select></div>`).join('')}</div>
+            ${items.length ? '' : '<div class="muted" id="ceEmpty">계약 항목이 없어요. 추가를 눌러 등록하세요.</div>'}</div>
           ${s.on.length ? `<div class="ci-endbar"><span class="muted">계약이 끝났나요?</span><button type="button" class="btn sm ghost-danger" id="ceEnd">계약종료</button></div>` : ''}`,
         onOpen(f) {
           const b = $('#ceEnd', f);
           if (b) b.onclick = () => { $('#modal').close(); setTimeout(() => endContract(c.name), 0); };
+          f.norep.onchange = () => { f.rd.disabled = f.norep.checked; };
+          const box = $('#ceOwners', f);
+          $('#ceAdd', f).onclick = () => {
+            const e = $('#ceEmpty', f); if (e) e.remove();
+            const row = document.createElement('div');
+            row.className = 'ci-orow new';
+            row.innerHTML = `<select class="input sm" data-nitem><option value="">채널</option>${['블로그', '인스타', '릴스', '쇼츠', '플레이스', '기타'].map(n => `<option>${n}</option>`).join('')}<option value="HP">홈페이지</option></select>
+              <input class="input sm" data-ntarget inputmode="numeric" placeholder="목표" title="월 목표 수량">
+              <select class="input sm" data-nowner>${Proj.staffOptions('', 'SNS')}</select>
+              <button type="button" class="icon-btn sm" data-ndel title="삭제">${icon('x', 14)}</button>`;
+            const sel = $('[data-nitem]', row), tg = $('[data-ntarget]', row);
+            sel.onchange = () => { tg.style.visibility = sel.value === 'HP' ? 'hidden' : ''; $('[data-nowner]', row).innerHTML = Proj.staffOptions($('[data-nowner]', row).value, sel.value === 'HP' ? 'PROD' : 'SNS'); };
+            $('[data-ndel]', row).onclick = () => row.remove();
+            box.appendChild(row);
+            sel.focus();
+          };
         },
         async onOk(f) {
           const owners = $$('[data-owner]', f).map(sel => ({ id: sel.dataset.owner, ownerId: sel.value }));
           if (owners.some(o => !o.ownerId)) throw new Error('담당자를 선택하세요.');
-          await call('proj.client', { client: c.name, reportDay: f.rd.value.trim(), start: f.start.value, end: f.end ? f.end.value : '', items: owners });
+          const adds = $$('.ci-orow.new', f).map(r => {
+            const v = $('[data-nitem]', r).value;
+            return { kind: v === 'HP' ? 'HP' : 'SNS', item: v === 'HP' ? '홈페이지' : v, target: $('[data-ntarget]', r).value.trim(), ownerId: $('[data-nowner]', r).value };
+          });
+          if (adds.some(a => a.kind === 'SNS' && !a.item)) throw new Error('추가한 줄의 채널을 선택하세요.');
+          if (adds.some(a => !a.ownerId)) throw new Error('추가한 줄의 담당자를 선택하세요.');
+          await call('proj.client', { client: c.name, reportDay: f.rd.value.trim(), noReport: f.norep.checked, start: f.start.value, end: f.end ? f.end.value : '', items: owners, adds });
           toast('저장했어요.');
           load();
         }
