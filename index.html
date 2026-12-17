@@ -1574,7 +1574,7 @@ PAGES['sns.today'] = {
       const active = new Set(staffOf('SNS').map(x => x.id));
       // 지난 미완료는 현재 SNS 직원 것만
       const pend = ctx.tasks.filter(t => t.date < date && !t.done && active.has(t.ownerId));
-      // 오늘 한눈에는 현재 직원만 (퇴사자 기록은 주간 보드·담당자에서)
+      // 오늘 한눈에는 현재 직원만 (비활성 직원 기록은 주간 보드·담당자에서)
       const gone = new Set((BOOT.former || []).map(x => x.id));
       const all = ctx.tasks.filter(t => t.date === date && !gone.has(t.ownerId));
       const people = Sns.people(all);
@@ -1757,7 +1757,7 @@ PAGES['sns.person'] = {
     const ctx = { tasks: [], comments: [], goals: {}, redraw: () => draw() };
     el.innerHTML = `<div class="page-head"><div><h1>${esc(p.name)} 월간 업무</h1>
         ${Sns.dateNav(`${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
-      <div class="row wrap">${people.length ? `<select class="input" id="ownerSel" style="width:auto" title="담당자 선택">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}${s.inactive ? ' (퇴사)' : ''}</option>`).join('')}</select>` : ''}
+      <div class="row wrap">${people.length ? `<select class="input" id="ownerSel" style="width:auto" title="담당자 선택">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}${s.inactive ? ' (비활성)' : ''}</option>`).join('')}</select>` : ''}
         <button class="btn" id="copyToday">${icon('copy', 16)} 오늘 업무 복사</button>
         <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <div id="pSum"></div>
