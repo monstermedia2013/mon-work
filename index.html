@@ -473,19 +473,21 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .ghost-danger:hover{background:#FDECEC}
 /* 월간 목표 */
 .goal-card{padding:18px 20px;margin-bottom:14px}
-.goal-rows{margin-top:10px}
-.goal-row{display:grid;grid-template-columns:200px 1fr;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line2)}
+.goal-rows{margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.goal-row{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line2)}
 .goal-client{font-weight:600}
 .goal-cells{display:flex;flex-wrap:wrap;gap:8px}
-.gcell{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;min-width:150px;height:34px;padding:0 12px;border-radius:10px;
+.gcell{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;min-width:138px;height:34px;padding:0 10px;border-radius:10px;
   border:1px solid color-mix(in srgb,var(--c) 35%,#fff);background:#fff;font-size:13px}
 .gcell i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--c) 18%,#fff);transition:width .3s}
 .gcell span,.gcell b,.gcell em{position:relative}
 .gcell b{margin-left:auto;font-variant-numeric:tabular-nums}
-.gcell em{font-style:normal;color:var(--c);font-weight:800}
+.gcell small{position:relative;font-size:11.5px;color:var(--muted)}
+.gcell.full small{color:var(--c);font-weight:700}
 .gcell.full{border-color:var(--c)}
 .gcount{font-size:11px;font-weight:700;color:var(--sub);background:var(--line2);border-radius:6px;padding:1px 5px;font-variant-numeric:tabular-nums;flex:none}
 .gcount.full{background:#E6F6EE;color:#22A06B}
+@media (max-width:1100px){.goal-rows{grid-template-columns:1fr}}
 @media (max-width:700px){.goal-row{grid-template-columns:1fr}.pk-row{grid-template-columns:1fr 1fr}}
 /* 업체정보 */
 .info-view{white-space:pre-wrap;word-break:break-word;line-height:1.7;max-height:60vh;overflow:auto;padding:14px 16px;background:#FAFBFC;border:1px solid var(--line2);border-radius:10px;font-size:14px}
@@ -1085,7 +1087,10 @@ function staffOf(team) {
 }
 
 function clientsFor(team) {
-  return (BOOT.clients || []).filter(c => c.team === team || c.team === '공통').map(c => c.name);
+  // 팀 업체를 앞에, 다른 팀 업체도 자동완성에 포함
+  const L = BOOT.clients || [];
+  const mine = L.filter(c => c.team === team || c.team === '공통').map(c => c.name);
+  return Array.from(new Set(mine.concat(L.map(c => c.name))));
 }
 
 /* ===== 빠른 입력: "블 르봄 / 메모" ===== */
@@ -1112,14 +1117,16 @@ const QuickInput = {
     if (!q) return [];
     const toks = query.toLowerCase().split(/\s+/).filter(Boolean);
     const scored = [];
-    clientsFor(team).forEach(name => {
+    clientsFor(team).forEach((name, idx) => {
       const n = name.replace(/\s+/g, '').toLowerCase();
       let s = -1;
       if (n === q) s = 0; else if (n.startsWith(q)) s = 1; else if (n.indexOf(q) >= 0) s = 2;
       else if (toks.length > 1 && toks.every(t => n.indexOf(t) >= 0)) s = 3;
-      if (s >= 0) scored.push([s, name.length, name]);
+      if (s >= 0) scored.push([s, name.length, name, idx]);
     });
-    scored.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const own = new Set((BOOT.clients || []).filter(c => c.team === team || c.team === '공통').map(c => c.name));
+    // 같은 점수면 우리 팀 업체 먼저, 그다음 짧은 이름
+    scored.sort((a, b) => a[0] - b[0] || (!own.has(a[2])) - (!own.has(b[2])) || a[1] - b[1]);
     return scored.slice(0, 6).map(x => x[2]);
   },
 
@@ -1718,7 +1725,7 @@ PAGES['sns.person'] = {
     const ctx = { tasks: [], comments: [], goals: {}, redraw: () => draw() };
     el.innerHTML = `<div class="page-head"><div><h1>${esc(p.name)} 월간 업무</h1>
         ${Sns.dateNav(`${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
-      <div class="row wrap">${people.length > 1 ? `<select class="input" id="ownerSel" style="width:auto">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+      <div class="row wrap">${people.length ? `<select class="input" id="ownerSel" style="width:auto" title="담당자 선택">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
         <button class="btn" id="copyToday">${icon('copy', 16)} 오늘 업무 복사</button>
         <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <div id="pSum"></div>
@@ -2710,17 +2717,7 @@ PAGES['sns.goals'] = {
         });
         const list = Array.from(owners.values()).sort((a, b) => (b.p.id === BOOT.me.id) - (a.p.id === BOOT.me.id));
         // 진도: 이번 달이면 지난 날짜 비율, 지난 달이면 100%
-        const lastD = new Date(y, m, 0).getDate();
-        const cm = BOOT.today.slice(0, 7);
-        const ratio = month < cm ? 1 : month > cm ? 0 : D.parse(BOOT.today).getDate() / lastD;
-        const behind = r.items.filter(x => x.status === '진행중' && x.target > 0 && x.done < x.target && x.done < Math.floor(x.target * ratio) - (ratio >= 1 ? 0 : 1))
-          .map(x => Object.assign({ need: Math.floor(x.target * ratio) }, x))
-          .sort((a, b) => (a.done / a.target) - (b.done / b.target));
-        const behindHtml = ratio >= 0.5 && behind.length ? `<div class="card behind">
-          <div class="behind-head"><b>⚠ 진도가 느린 항목 ${behind.length}건</b><span class="muted">${ratio >= 1 ? '목표를 못 채운 항목' : `오늘까지 목표의 ${Math.round(ratio * 100)}%는 했어야 해요`}</span></div>
-          <div class="behind-list">${behind.map(x => `<div class="behind-row"><span class="who">${esc(x.owner)}</span><span class="grow ell">${esc(x.client)}</span>
-            ${Types.badge('SNS', x.item)}<b>${x.done}/${x.target}</b><span class="muted">남은 ${x.target - x.done}건</span></div>`).join('')}</div></div>` : '';
-        box.innerHTML = behindHtml + list.map(({ p, items }) => {
+        box.innerHTML = list.map(({ p, items }) => {
           const tgt = items.reduce((s, x) => s + (x.target || 0), 0);
           const dn = items.reduce((s, x) => s + Math.min(x.done, x.target || x.done), 0);
           const byClient = new Map();
@@ -2735,8 +2732,9 @@ PAGES['sns.goals'] = {
                 const t = Types.get('SNS', x.item);
                 const pc = x.target ? Math.min(100, Math.round(x.done / x.target * 100)) : 0;
                 const full = x.target && x.done >= x.target;
-                return `<div class="gcell ${full ? 'full' : ''}" style="--c:${esc(t.color)}" title="${esc(x.item)} 완료 ${x.done} / 목표 ${x.target}${x.planned ? ` · 예정 ${x.planned}` : ''}">
-                  <i style="width:${pc}%"></i><span>${esc(x.item)}</span><b>${x.done}/${x.target}</b>${full ? '<em>✓</em>' : ''}</div>`;
+                const left = Math.max(0, (x.target || 0) - x.done);
+                return `<div class="gcell ${full ? 'full' : ''}" style="--c:${esc(t.color)}" title="${esc(x.item)} 완료 ${x.done} / 목표 ${x.target}">
+                  <i style="width:${pc}%"></i><span>${esc(x.item)}</span><b>${x.done}/${x.target}</b><small>${full ? '완료' : `남은 ${left}`}</small></div>`;
               }).join('')}</div></div>`).join('')}</div></div>`;
         }).join('');
       } catch (e) { fail(e); }
