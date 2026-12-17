@@ -125,6 +125,7 @@ textarea.input{height:auto;min-height:80px;padding:10px 12px;resize:vertical}
 .toast.err{background:var(--danger)}
 @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 dialog.modal{border:0;border-radius:18px;padding:0;width:min(480px,calc(100vw - 32px));box-shadow:var(--shadow-lg)}
+dialog.modal.wide{width:min(720px,calc(100vw - 32px))}
 dialog.modal::backdrop{background:rgba(16,24,40,.4)}
 .modal-head{padding:20px 22px 0;display:flex;align-items:center;justify-content:space-between}
 .modal-body{padding:18px 22px}
@@ -446,6 +447,49 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
   .bottom-nav .badge{top:0;right:calc(50% - 20px)}
   .table th,.table td{padding:10px 8px}
 }
+/* 제작 대시보드 3칸 */
+.pwide-cols.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.col-title .cnt{color:var(--muted);font-weight:600;margin-left:2px}
+.pc-projs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line2)}
+.proj-chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:13px;cursor:pointer}
+.proj-chip:hover{border-color:#F2994A;background:#FFF8F1}
+@media (max-width:1000px){.pwide-cols.three{grid-template-columns:1fr}}
+/* 프로젝트 */
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 4px;border:1px solid var(--line);border-radius:99px;font-size:13px;background:#fff;white-space:nowrap}
+.pchip.hp{padding-left:9px;color:#C2410C;border-color:#FAD7B5;background:#FFF8F1}
+.pchip b{font-variant-numeric:tabular-nums}
+.pchip small{color:var(--muted);font-size:11.5px}
+.pchip small.own{color:var(--sub)}
+.pchip.off{opacity:.55;background:#F6F7F9}
+.pk-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.pk-head{margin:0}
+.pk-rows{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.pk-row{display:grid;grid-template-columns:130px 110px 1fr auto;align-items:center;gap:8px}
+.pk-row .check{margin:0}
+.pk-row:not(.on) [data-target],.pk-row:not(.on) [data-owner]{opacity:.45}
+.pk-lbl{font-size:13px;color:var(--sub);font-weight:600}
+.ghost-danger{color:#D64545;border-color:transparent;background:transparent}
+.ghost-danger:hover{background:#FDECEC}
+/* 월간 목표 */
+.goal-card{padding:18px 20px;margin-bottom:14px}
+.goal-rows{margin-top:10px}
+.goal-row{display:grid;grid-template-columns:200px 1fr;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line2)}
+.goal-client{font-weight:600}
+.goal-cells{display:flex;flex-wrap:wrap;gap:8px}
+.gcell{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;min-width:150px;height:34px;padding:0 12px;border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--c) 35%,#fff);background:#fff;font-size:13px}
+.gcell i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--c) 18%,#fff);transition:width .3s}
+.gcell span,.gcell b,.gcell em{position:relative}
+.gcell b{margin-left:auto;font-variant-numeric:tabular-nums}
+.gcell em{font-style:normal;color:var(--c);font-weight:800}
+.gcell.full{border-color:var(--c)}
+.gcount{font-size:11px;font-weight:700;color:var(--sub);background:var(--line2);border-radius:6px;padding:1px 5px;font-variant-numeric:tabular-nums;flex:none}
+.gcount.full{background:#E6F6EE;color:#22A06B}
+@media (max-width:700px){.goal-row{grid-template-columns:1fr}.pk-row{grid-template-columns:1fr 1fr}}
+/* 업체정보 */
+.info-view{white-space:pre-wrap;word-break:break-word;line-height:1.7;max-height:60vh;overflow:auto;padding:14px 16px;background:#FAFBFC;border:1px solid var(--line2);border-radius:10px;font-size:14px}
+.info-edit{min-height:320px;line-height:1.6;resize:vertical}
 </style>
 
 </head>
@@ -593,6 +637,7 @@ function has(role) { return BOOT.me.roles.indexOf(role) >= 0; }
 /** 모달: fields는 HTML 문자열. onOk(form)이 Promise를 반환하면 완료 후 닫힘 */
 function openModal(opt) {
   const dlg = $('#modal');
+  dlg.classList.toggle('wide', !!opt.wide);
   dlg.innerHTML = `
     <form method="dialog" id="modalForm">
       <div class="modal-head"><h2>${esc(opt.title)}</h2>
@@ -642,13 +687,16 @@ const NAV = {
     { page: 'sns.person', label: '담당자', icon: 'person' }
   ],
   PROD: [
-    { page: 'prod.today', label: '오늘 한눈에', icon: 'today' },
+    { page: 'prod.today', label: '대시보드', icon: 'today' },
     { page: 'prod.calendar', label: '업무 달력', icon: 'calendar' },
-    { page: 'prod.projects', label: '프로젝트', icon: 'project' },
-    { page: 'prod.homepage', label: '홈페이지 갱신', icon: 'globe' },
-    { page: 'prod.payments', label: '정기결제', icon: 'card' }
+    { page: 'prod.homepage', label: '홈페이지 갱신', icon: 'globe' }
   ]
 };
+const COMMON_NAV = [
+  { page: 'projects', label: '프로젝트', icon: 'project' },
+  { page: 'payments', label: '정기결제', icon: 'card' },
+  { page: 'clients', label: '업체정보', icon: 'building' }
+];
 const ADMIN_NAV = [
   { page: 'admin.staff', label: '직원 관리', icon: 'users', badge: () => BOOT.pending },
   { page: 'admin.settings', label: '기본 설정', icon: 'gear' }
@@ -687,7 +735,7 @@ const App = {
     const p = BOOT.page;
     if (p && PAGES[p] && this.allowed(p)) return p;
     if (has('ceo')) return 'ceo';
-    const t = BOOT.lastTeam || (has('staff') && BOOT.me.team) || '';
+    const t = (has('staff') && BOOT.me.team) || BOOT.lastTeam || '';
     if (t === 'SNS') return 'sns.today';
     if (t === 'PROD') return 'prod.today';
     return 'select';
@@ -761,8 +809,7 @@ const App = {
     if (has('ceo')) side += `<div class="nav-group"><button class="nav-item ${this.page === 'ceo' ? 'on' : ''}" data-go="ceo">${icon('crown')}<span>대표 홈</span></button></div>`;
     if (team) side += `<div class="nav-group"><div class="nav-title">${esc(BOOT.teams[team])}</div>${items.map(navItem).join('')}</div>`;
     side += `<div class="nav-group"><div class="nav-title">공통</div>
-      <button class="nav-item ${this.page === 'select' ? 'on' : ''}" data-go="select">${icon('users')}<span>팀 선택</span></button>
-      <button class="nav-item ${this.page === 'clients' ? 'on' : ''}" data-go="clients">${icon('building')}<span>업체</span></button></div>`;
+      ${COMMON_NAV.map(navItem).join('')}</div>`;
     if (has('admin')) side += `<div class="nav-group"><div class="nav-title">관리</div>${ADMIN_NAV.map(navItem).join('')}</div>`;
     $('#side').innerHTML = side;
 
@@ -1106,6 +1153,7 @@ const Thread = {
   /** opt: { team, kind, targetId, title, sub, onChange } */
   async open(opt) {
     const dlg = $('#modal');
+    dlg.classList.remove('wide');
     dlg.innerHTML = `<div class="modal-head"><div><h2>${esc(opt.title)}</h2>${opt.sub ? `<div class="sub" style="font-size:13px">${esc(opt.sub)}</div>` : ''}</div>
       <span class="grow"></span>${opt.headBtns || ''}<button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
       <div class="modal-body">${opt.top || ''}<div class="thread" id="thr">${skeleton(3)}</div>
@@ -1234,6 +1282,7 @@ const Inbox = {
   open() {
     const data = BOOT.inbox || { items: [] };
     const dlg = $('#modal');
+    dlg.classList.remove('wide');
     dlg.innerHTML = `<div class="modal-head"><h2>받은 코멘트</h2>
       <button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
       <div class="modal-body">${data.items.length ? data.items.map(c => `<div class="cmt ${c.ceo ? 'ceo' : ''}">
@@ -1254,7 +1303,7 @@ const Inbox = {
       const [team, date, kind, owner] = b.dataset.goto.split('|');
       dlg.close();
       if (team === 'SNS') App.go(kind === '주' ? 'sns.week' : 'sns.today', kind === '주' ? { week: date } : { date });
-      else if (kind === '프로젝트') App.go('prod.projects', {});
+      else if (kind === '프로젝트') App.go('projects', {});
       else if (kind === '주') App.go('prod.calendar', { owner, month: D.add(date, 6).slice(0, 7) });
       else App.go('prod.today', { date });
     });
@@ -1308,6 +1357,7 @@ const Sns = {
           : `<span class="tdot ${t.done ? 'on' : ''}" title="${t.done ? '완료' : '미완료'}"></span>`}
       ${Types.badge('SNS', t.type)}
       <span class="tname" data-open="${esc(t.id)}" title="${esc(t.memo || t.client)}">${esc(t.client)}${t.memo ? `<small class="muted"> · ${esc(t.memo)}</small>` : ''}</span>
+      ${opt && opt.goal ? `<span class="gcount ${opt.goal.done >= opt.goal.target ? 'full' : ''}" title="이번 달 ${esc(t.client)} ${esc(t.type)} 완료 / 목표">${opt.goal.done}/${opt.goal.target}</span>` : ''}
       ${t.link ? `<a class="tlink" href="${esc(t.link)}" target="_blank" rel="noopener" title="결과물 열기">${icon('link', 14)}</a>`
                : (t.done ? `<span class="nolink" title="결과물 링크 없음" data-addlink="${esc(t.id)}"></span>` : '')}
       ${cmtBadge(cm)}
@@ -1330,11 +1380,13 @@ const Sns = {
     if (!t) return;
     const prev = t.done;
     t.done = done;
+    const g = ctx.goals && ctx.goals[`${t.ownerId}|${t.client}|${t.type}`];
+    if (g && done !== prev) g.done += done ? 1 : -1;
     ctx.redraw();
     try {
       Object.assign(t, await call('sns.update', { id, patch: { done } }));
       if (done && !t.link) await this.setLink(ctx, id);
-    } catch (e) { t.done = prev; ctx.redraw(); fail(e); }
+    } catch (e) { if (g && done !== prev) g.done -= done ? 1 : -1; t.done = prev; ctx.redraw(); fail(e); }
   },
 
   async setLink(ctx, id) {
@@ -1511,7 +1563,7 @@ PAGES['sns.week'] = {
     const mon = D.monday(params.week || BOOT.today);
     const days = [0, 1, 2, 3, 4].map(i => D.add(mon, i));
     const fri = days[4];
-    const ctx = { tasks: [], comments: [], redraw: () => draw() };
+    const ctx = { tasks: [], comments: [], goals: {}, redraw: () => draw() };
     const amStaff = has('staff') && BOOT.me.team === 'SNS';
     el.innerHTML = `<div class="page-head"><div><h1>SNS팀 주간 보드</h1>
         ${Sns.dateNav(`${D.label(mon)} ~ ${D.label(fri)}`, mon !== D.monday(BOOT.today) ? `<button class="btn sm" data-thisweek>이번 주</button>` : '')}</div>
@@ -1549,7 +1601,7 @@ PAGES['sns.week'] = {
           days.map(d => {
             const list = ctx.tasks.filter(t => t.ownerId === p.id && t.date === d);
             return `<div class="wk-cell ${d === BOOT.today ? 'today' : ''}" data-drop="${esc(p.id)}|${esc(d)}">
-              ${list.map(t => Sns.taskRow(t, ctx.comments, { drag: true })).join('')}
+              ${list.map(t => Sns.taskRow(t, ctx.comments, { drag: true, goal: ctx.goals[`${t.ownerId}|${t.client}|${t.type}`] })).join('')}
               ${w ? `<button class="wk-add" data-add="${esc(p.id)}|${esc(d)}" aria-label="업무 추가">${icon('plus', 14)}</button>` : ''}</div>`;
           }).join('') +
           `<div class="wk-cmt" data-week="${esc(wKey)}" data-name="${esc(p.name)}">
@@ -1599,8 +1651,8 @@ PAGES['sns.week'] = {
 
     const load = async () => {
       try {
-        const r = await call('sns.view', { from: mon, to: fri });
-        ctx.tasks = r.tasks; ctx.comments = r.comments;
+        const [r, g] = await Promise.all([call('sns.view', { from: mon, to: fri }), Goals.map(mon.slice(0, 7)).catch(() => ({}))]);
+        ctx.tasks = r.tasks; ctx.comments = r.comments; ctx.goals = g;
         draw();
       } catch (e) { fail(e); }
     };
@@ -1611,7 +1663,6 @@ PAGES['sns.week'] = {
 
   <script>
 /* ===== 제작 공용 ===== */
-const PROD_STAGES = ['기획', '제작', '검수', '완료'];
 
 const Prod = {
   people(tasks) {
@@ -1633,13 +1684,13 @@ const Prod = {
   },
 
   /** 할 일 한 줄: 체크박스 + 내용 (+ 코멘트 수). 내용을 누르면 코멘트 */
-  item(t, ctx) {
+  item(t, ctx, showDate) {
     const w = canWrite(t.ownerId);
     const done = t.status === '완료';
     const cm = ctx.comments.filter(c => c.kind === '업무' && c.targetId === t.id);
     return `<div class="titem ${done ? 'done' : ''}" data-id="${esc(t.id)}">
       ${w ? `<input type="checkbox" class="tchk" data-pchk="${esc(t.id)}" ${done ? 'checked' : ''} aria-label="완료">` : `<span class="tdot ${done ? 'on' : ''}"></span>`}
-      <span class="ttext" data-pcmt="${esc(t.id)}" title="눌러서 수정·코멘트">${esc(t.text)}${t.start !== t.end && !t.weekly ? ` <small class="muted">${esc(this.period(t))}</small>` : ''}</span>
+      <span class="ttext" data-pcmt="${esc(t.id)}" title="눌러서 수정·코멘트">${esc(t.text)}${showDate ? ` <small class="muted">${t.weekly ? esc(D.label(t.start)) + ' 주' : esc(D.label(t.start))}</small>` : t.start !== t.end && !t.weekly ? ` <small class="muted">${esc(this.period(t))}</small>` : ''}</span>
       ${cmtBadge(cm)}
     </div>`;
   },
@@ -1730,14 +1781,14 @@ function dday(d) {
   return n === 0 ? '-day' : n > 0 ? '-' + n : '+' + (-n);
 }
 
-/* ===== 제작 > 오늘 한눈에 ===== */
+/* ===== 제작 > 대시보드 ===== */
 PAGES['prod.today'] = {
-  title: '오늘 한눈에',
+  title: '대시보드',
   render(el, params) {
     const date = params.date || BOOT.today;
     const sun = D.add(date, -D.dow(date));
     const ctx = { tasks: [], comments: [], projects: [], redraw: () => draw() };
-    el.innerHTML = `<div class="page-head"><div><h1>제작팀 오늘 한눈에</h1>
+    el.innerHTML = `<div class="page-head"><div><h1>제작팀 대시보드</h1>
         ${Sns.dateNav(D.long(date), date !== BOOT.today ? `<button class="btn sm" data-today>오늘</button>` : '')}</div>
       <div class="row wrap"><input type="date" class="input" style="width:150px" id="pick" value="${esc(date)}">
         <button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button></div></div>
@@ -1758,6 +1809,8 @@ PAGES['prod.today'] = {
       board.innerHTML = people.length ? people.map(p => {
         const today = ctx.tasks.filter(t => t.ownerId === p.id && !t.weekly && t.start <= date && t.end >= date);
         const week = ctx.tasks.filter(t => t.ownerId === p.id && t.weekly && t.start === sun);
+        const carry = ctx.tasks.filter(t => t.ownerId === p.id && t.status !== '완료' && (t.weekly ? t.start < sun : t.end < date))
+          .sort((a, b) => a.start < b.start ? -1 : 1);
         const d = today.filter(t => t.status === '완료').length;
         const projs = ctx.projects.filter(x => x.ownerId === p.id);
         const cardKey = `${p.id}|${date}`;
@@ -1771,17 +1824,18 @@ PAGES['prod.today'] = {
             <button class="btn sm" data-copyday="${esc(p.id)}">${icon('copy', 14)} 복사</button>
             <button class="btn sm" data-cal="${esc(p.id)}">${icon('calendar', 14)} 달력</button></div>
           ${ceoLast ? `<div class="ceo-note" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('crown', 14)}<span>${esc(ceoLast.text)}</span></div>` : ''}
-          <div class="pwide-cols">
-            <div><div class="col-title">오늘 할 일</div>
+          <div class="pwide-cols three">
+            <div><div class="col-title">이어서 할 일 <span class="cnt">${carry.length || ''}</span></div>
+              <div class="tlist">${carry.map(t => Prod.item(t, ctx, true)).join('') || '<div class="muted" style="padding:8px 4px">밀린 일이 없어요</div>'}</div></div>
+            <div><div class="col-title">오늘 할 일 <span class="cnt">${today.length || ''}</span></div>
               <div class="tlist">${today.map(t => Prod.item(t, ctx)).join('') || '<div class="muted" style="padding:8px 4px">아직 없어요</div>'}</div>
               ${w ? `<input class="input" data-key="today-${esc(p.id)}" data-addtoday="${esc(p.id)}" placeholder="할 일 입력 후 Enter">` : ''}</div>
-            <div><div class="col-title">이번 주 할 일</div>
+            <div><div class="col-title">이번 주 할 일 <span class="cnt">${week.length || ''}</span></div>
               <div class="tlist">${week.map(t => Prod.item(t, ctx)).join('') || '<div class="muted" style="padding:8px 4px">아직 없어요</div>'}</div>
-              ${w ? `<input class="input" data-key="week-${esc(p.id)}" data-addweek="${esc(p.id)}" placeholder="이번 주 할 일 입력 후 Enter">` : ''}
-              ${projs.length ? `<div class="col-title" style="margin-top:16px">진행 중 프로젝트</div>
-                ${projs.map(x => `<div class="pc-proj" data-goproj="${esc(x.id)}"><span class="stage s-${esc(x.stage)}">${esc(x.stage)}</span>
-                  <span class="grow ell">${esc(x.name)}</span><span class="muted" style="font-size:12px">${x.due ? 'D' + dday(x.due) : ''}</span>
-                  <span style="width:70px">${Prod.bar(x)}</span><b style="font-size:12px;width:34px;text-align:right">${x.progress}%</b></div>`).join('')}` : ''}</div>
+              ${w ? `<input class="input" data-key="week-${esc(p.id)}" data-addweek="${esc(p.id)}" placeholder="이번 주 할 일 입력 후 Enter">` : ''}</div>
+          </div>
+          ${projs.length ? `<div class="pc-projs"><span class="col-title" style="margin:0">진행 중 홈페이지</span>
+            ${projs.map(x => `<button class="proj-chip" data-goproj="${esc(x.groupId)}"><b>${esc(x.client)}</b>${x.reportDate ? ` <span class="muted">1차 보고 ${esc(D.label(x.reportDate))} · D${dday(x.reportDate)}</span>` : ''}</button>`).join('')}</div>` : ''}
           </div></div>`;
       }).join('') : `<div class="card empty"><div class="big">👥</div>제작팀 직원이 아직 없어요.</div>`;
       Prod.bind(board, ctx);
@@ -1789,7 +1843,7 @@ PAGES['prod.today'] = {
       $$('[data-addweek]', board).forEach(inp => Prod.enter(inp, v => Prod.add(ctx, inp.dataset.addweek, sun, v, true)));
       $$('[data-cal]', board).forEach(b => b.onclick = () => App.go('prod.calendar', { owner: b.dataset.cal, month: date.slice(0, 7) }));
       $$('[data-copyday]', board).forEach(b => b.onclick = () => copyText(Report.prod(date, ctx.tasks.filter(t => t.ownerId === b.dataset.copyday && !t.weekly && t.start <= date && t.end >= date)), `${Report.head(date)} 업무를 복사했어요.`));
-      $$('[data-goproj]', board).forEach(b => b.onclick = () => App.go('prod.projects', { open: b.dataset.goproj }));
+      $$('[data-goproj]', board).forEach(b => b.onclick = () => App.go('projects', { open: b.dataset.goproj }));
       $$('[data-card]', board).forEach(b => b.onclick = () => Thread.open({
         team: 'PROD', kind: '담당자', targetId: b.dataset.card, title: `${b.dataset.name} · ${D.label(date)}`, sub: '그날 업무 전체에 대한 코멘트',
         onChange: list => { ctx.comments = ctx.comments.filter(c => !(c.kind === '담당자' && c.targetId === b.dataset.card)).concat(list); draw(); }
@@ -1797,7 +1851,12 @@ PAGES['prod.today'] = {
     };
     const load = async () => {
       if (Hp.canProd()) call('hp.summary', {}).then(h => { ctx.hp = h; if (ctx.loaded) draw(); }).catch(() => {});
-      try { Object.assign(ctx, await call('prod.view', { from: sun, to: D.add(sun, 6) })); ctx.loaded = true; draw(); } catch (e) { fail(e); }
+      try {
+        const v = await call('prod.view', { from: sun, to: D.add(sun, 6) });
+        Object.assign(ctx, v);
+        ctx.tasks = v.tasks.concat((v.pending || []).filter(x => !v.tasks.some(t => t.id === x.id)));
+        ctx.loaded = true; draw();
+      } catch (e) { fail(e); }
     };
     load();
     App.timer = setInterval(() => { if (!document.hidden) load(); }, 5 * 60 * 1000);
@@ -1893,142 +1952,6 @@ PAGES['prod.calendar'] = {
   }
 };
 
-/* ===== 제작 > 프로젝트 보드 ===== */
-PAGES['prod.projects'] = {
-  title: '프로젝트',
-  render(el, params) {
-    let projects = [], mineOnly = false;
-    el.innerHTML = `<div class="page-head"><div><h1>프로젝트 보드</h1></div>
-      <div class="row wrap"><label class="check"><input type="checkbox" id="mine"> 내 담당만</label>
-        ${has('staff') || has('admin') ? `<button class="btn primary" id="newProj">${icon('plus', 16)} 새 프로젝트</button>` : ''}</div></div>
-      <div class="kanban" id="kb">${PROD_STAGES.map(() => `<div class="kcol">${skeleton(3)}</div>`).join('')}</div>`;
-    $('#mine', el).onchange = e => { mineOnly = e.target.checked; draw(); };
-    const np = $('#newProj', el); if (np) np.onclick = () => this.edit(null, set);
-    const set = r => { projects = r.projects; draw(); };
-
-    const draw = () => {
-      const list = projects.filter(p => !mineOnly || p.ownerId === BOOT.me.id);
-      $('#kb', el).innerHTML = PROD_STAGES.map(st => {
-        let items = list.filter(p => p.stage === st);
-        let more = 0;
-        if (st === '완료' && items.length > 12) { items = items.slice().sort((a, b) => a.updatedAt < b.updatedAt ? 1 : -1); more = items.length - 12; items = items.slice(0, 12); }
-        return `<div class="kcol" data-stage="${st}"><div class="kcol-h"><span class="stage s-${st}">${st}</span><b>${list.filter(p => p.stage === st).length}</b></div>
-          ${items.map(p => {
-            const o = BOOT.staff.find(s => s.id === p.ownerId) || { name: p.owner, color: '#9AA1AD' };
-            const late = p.due && p.stage !== '완료' && p.due < BOOT.today;
-            return `<div class="kcard card" data-pid="${esc(p.id)}" ${canWrite(p.ownerId) ? 'draggable="true"' : ''}>
-              <div class="row" style="justify-content:space-between;gap:6px"><span class="muted ell" style="font-size:12px">${esc(p.client || '업체 미지정')}</span>
-                ${p.comments.n ? `<span class="cbadge ${p.comments.ceo ? 'ceo' : ''}">${icon(p.comments.ceo ? 'crown' : 'chat', 12)}${p.comments.n}</span>` : ''}</div>
-              <b class="kname">${esc(p.name)}</b>
-              <div class="row" style="gap:6px;margin:6px 0">${avatar(o, 'sm')}<span style="font-size:12.5px">${esc(o.name)}</span><span class="grow"></span>
-                ${p.due ? `<span class="pill ${late ? 'danger' : ''}" style="font-size:11px">${late ? '지연 ' : ''}${esc(p.due.slice(5).replace('-', '/'))}</span>` : ''}</div>
-              <div class="row" style="gap:8px">${Prod.bar(p)}<b style="font-size:12px">${p.progress}%</b></div>
-              <div class="muted" style="font-size:12px;margin-top:6px">연결 업무 ${p.taskCount}건${p.lastTask ? ` · 최근 ${esc(p.lastTask.slice(5).replace('-', '/'))}` : ''}</div></div>`;
-          }).join('') || '<div class="muted kempty">없음</div>'}
-          ${more ? `<div class="muted kempty">이전 완료 ${more}건 더</div>` : ''}</div>`;
-      }).join('');
-      const kb = $('#kb', el);
-      $$('[data-pid]', kb).forEach(c => {
-        c.onclick = () => this.detail(projects.find(p => p.id === c.dataset.pid), set);
-        c.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', c.dataset.pid); c.classList.add('dragging'); });
-        c.addEventListener('dragend', () => c.classList.remove('dragging'));
-      });
-      $$('[data-stage]', kb).forEach(col => {
-        col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
-        col.addEventListener('dragleave', () => col.classList.remove('over'));
-        col.addEventListener('drop', async e => {
-          e.preventDefault(); col.classList.remove('over');
-          const p = projects.find(x => x.id === e.dataTransfer.getData('text/plain'));
-          if (!p || p.stage === col.dataset.stage) return;
-          const prev = p.stage; p.stage = col.dataset.stage; if (p.stage === '완료') p.progress = 100; draw();
-          try { set(await call('prod.projectStage', { id: p.id, stage: p.stage })); }
-          catch (err) { p.stage = prev; draw(); fail(err); }
-        });
-      });
-    };
-    call('prod.projects').then(r => {
-      set(r);
-      if (params.open) { const p = projects.find(x => x.id === params.open); if (p) this.detail(p, set); }
-    }).catch(fail);
-  },
-
-  edit(p, set) {
-    const v = p || { client: '', name: '', ownerId: BOOT.me.id, start: BOOT.today, due: '', stage: '기획', progress: 0, memo: '' };
-    const owners = staffOf('PROD');
-    if (!owners.some(s => s.id === v.ownerId)) owners.unshift(BOOT.staff.find(s => s.id === v.ownerId) || BOOT.me);
-    openModal({
-      title: p ? '프로젝트 수정' : '새 프로젝트',
-      okText: p ? '저장' : '만들기',
-      body: `<div class="field"><label>프로젝트 이름</label><input class="input" name="name" value="${esc(v.name)}" placeholder="예) 몬스터미디어 홈페이지 리뉴얼"></div>
-        <div class="row" style="gap:10px">
-          <div class="field grow"><label>업체</label><input class="input" name="client" list="pjClients" value="${esc(v.client)}" autocomplete="off">
-            <datalist id="pjClients">${Prod.allClients().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
-          <div class="field grow"><label>담당</label><select class="input" name="ownerId" ${has('admin') ? '' : 'disabled'}>
-            ${owners.map(s => `<option value="${esc(s.id)}" ${s.id === v.ownerId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
-        </div>
-        <div class="row" style="gap:10px">
-          <div class="field grow"><label>시작일</label><input class="input" type="date" name="start" value="${esc(v.start)}"></div>
-          <div class="field grow"><label>목표일</label><input class="input" type="date" name="due" value="${esc(v.due)}"></div>
-        </div>
-        <div class="row" style="gap:10px">
-          <div class="field grow"><label>단계</label><select class="input" name="stage">${PROD_STAGES.map(s => `<option ${s === v.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-          <div class="field grow"><label>진행률 <b id="pv">${v.progress}%</b></label><input type="range" name="progress" min="0" max="100" step="5" value="${v.progress}" style="width:100%"></div>
-        </div>
-        <div class="field"><label>메모</label><textarea class="input" name="memo" rows="2">${esc(v.memo)}</textarea></div>
-        ${p ? `<button type="button" class="btn sm danger" id="pjDel">프로젝트 삭제</button>` : ''}`,
-      onOpen: f => {
-        f.progress.oninput = () => $('#pv', f).textContent = f.progress.value + '%';
-        const del = $('#pjDel', f);
-        if (del) del.onclick = async () => {
-          if (!confirm('프로젝트를 삭제할까요? 연결된 업무는 남고 연결만 풀립니다.')) return;
-          try { set(await call('prod.projectDelete', { id: p.id })); $('#modal').close(); toast('삭제했습니다.'); } catch (e) { fail(e); }
-        };
-      },
-      async onOk(f) {
-        const client = f.client.value.trim();
-        const newClient = !!client && Prod.allClients().indexOf(client) < 0;
-        set(await call('prod.projectSave', {
-          id: p ? p.id : '', name: f.name.value, client, newClient, ownerId: f.ownerId.value, start: f.start.value, due: f.due.value,
-          stage: f.stage.value, progress: f.progress.value, memo: f.memo.value
-        }));
-        if (newClient) BOOT.clients.push({ name: client, team: 'PROD' });
-        toast('저장했습니다.');
-      }
-    });
-  },
-
-  async detail(p, set) {
-    if (!p) return;
-    const dlg = $('#modal');
-    const w = canWrite(p.ownerId);
-    dlg.innerHTML = `<div class="modal-head"><div><h2>${esc(p.name)}</h2><div class="sub" style="font-size:13px">${esc(p.client || '업체 미지정')} · ${esc(p.owner)} · ${esc(p.stage)}</div></div>
-      <button type="button" class="icon-btn" data-close aria-label="닫기">${icon('x')}</button></div>
-      <div class="modal-body">
-        <div class="row" style="gap:10px;margin-bottom:12px">${Prod.bar(p)}<b>${p.progress}%</b></div>
-        <div class="row wrap" style="gap:16px;font-size:13px;margin-bottom:12px"><span>시작 <b>${esc(p.start || '-')}</b></span><span>목표 <b>${esc(p.due || '-')}</b></span>
-          ${p.due && p.stage !== '완료' ? `<span class="pill ${p.due < BOOT.today ? 'danger' : ''}">D${dday(p.due)}</span>` : ''}</div>
-        ${p.memo ? `<div class="memo-ro" style="margin-bottom:12px">${esc(p.memo).replace(/\n/g, '<br>')}</div>` : ''}
-        <h3 style="font-size:14px;margin:8px 0">업무 히스토리</h3><div id="pjTasks">${skeleton(3)}</div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn" id="pjCmt">${icon(p.comments.ceo ? 'crown' : 'chat', 14)} ${has('ceo') ? '피드백' : '코멘트'} ${p.comments.n || ''}</button>
-        ${w ? `<button class="btn primary" id="pjEdit">수정</button>` : ''}</div>`;
-    $$('[data-close]', dlg).forEach(b => b.onclick = () => dlg.close());
-    if (!dlg.open) dlg.showModal();
-    $('#pjCmt', dlg).onclick = () => Thread.open({ team: 'PROD', kind: '프로젝트', targetId: p.id, title: p.name, sub: '프로젝트 코멘트',
-      onChange: list => { p.comments = { n: list.length, ceo: list.some(c => c.ceo) }; } });
-    const ed = $('#pjEdit', dlg); if (ed) ed.onclick = () => this.edit(p, set);
-    try {
-      const r = await call('prod.projectTasks', { id: p.id });
-      const box = $('#pjTasks', dlg);
-      if (!box) return;
-      box.innerHTML = r.tasks.length ? `<div class="pj-hist">${r.tasks.map(t => `<div class="row" style="gap:10px;padding:6px 0;border-bottom:1px solid var(--line2)">
-          <span class="muted" style="width:92px;font-size:12.5px;flex:none">${esc(t.start === t.end ? D.label(t.start) : Prod.period(t))}</span>
-          <span class="grow ${t.status === '완료' ? 'muted' : ''}">${t.status === '완료' ? '✓ ' : ''}${esc(t.text)}</span><span class="muted" style="font-size:12px">${esc(t.owner)}</span></div>`).join('')}</div>`
-        : '<div class="muted" style="padding:8px 0">아직 연결된 업무가 없어요. 달력에서 업무를 추가할 때 이 프로젝트를 선택하세요.</div>';
-    } catch (e) { fail(e); }
-  }
-};
 </script>
 
   <script>
@@ -2039,6 +1962,7 @@ const HP_STATUS = ['결정대기', '갱신대기', '갱신완료', '확인완료
 
 const Hp = {
   canProd() { return has('admin') || (has('staff') && BOOT.me.team === 'PROD'); },
+  canEdit() { return has('admin') || has('ceo') || has('staff'); },
   canDecide() { return has('ceo') || has('admin'); },
   days(d) { return d ? Math.round((D.parse(d) - D.parse(BOOT.today)) / 86400000) : null; },
   ddBadge(d) {
@@ -2297,11 +2221,11 @@ const Pay = {
   dayLabel(p) { return !p.day ? '-' : p.cycle === '매월' ? `${p.day}일` : `${+p.day.split('-')[0]}월 ${+p.day.split('-')[1]}일`; }
 };
 
-PAGES['prod.payments'] = {
+PAGES.payments = {
   title: '정기결제',
   render(el) {
     let items = [];
-    const w = Hp.canProd();
+    const w = Hp.canEdit();
     el.innerHTML = `<div class="page-head"><div><h1>정기결제</h1></div>
       ${w ? `<button class="btn primary" id="payAdd">${icon('plus', 16)} 등록</button>` : ''}</div>
       <div id="paySum"></div><div class="card table-wrap"><div id="payList">${skeleton(6)}</div></div>`;
@@ -2367,6 +2291,357 @@ PAGES['prod.payments'] = {
         toast('저장했어요.');
       }
     });
+  }
+};
+</script>
+
+  <script>
+/* ===== 공통 > 프로젝트(계약) ===== */
+const PROJ_SNS = ['블로그', '인스타', '릴스', '쇼츠', '플레이스', '기타'];
+
+const Proj = {
+  canEdit() { return has('admin') || has('ceo') || has('staff'); },
+  staffOptions(sel, team) {
+    const list = BOOT.staff.filter(s => s.roles.indexOf('staff') >= 0);
+    const mine = list.filter(s => s.team === team), other = list.filter(s => s.team !== team);
+    const opt = s => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`;
+    return `<option value="">담당자</option>${mine.map(opt).join('')}${other.length ? `<optgroup label="다른 팀">${other.map(opt).join('')}</optgroup>` : ''}`;
+  },
+  defaultOwner(team) { return has('staff') && BOOT.me.team === team ? BOOT.me.id : ''; },
+  /** 계약별 묶기 */
+  groups(items) {
+    const map = new Map();
+    items.forEach(x => {
+      if (!map.has(x.groupId)) map.set(x.groupId, { id: x.groupId, client: x.client, start: x.start, memo: x.memo, items: [] });
+      map.get(x.groupId).items.push(x);
+    });
+    return Array.from(map.values());
+  },
+  itemOrder(x) { return x.kind === 'HP' ? 99 : PROJ_SNS.indexOf(x.item); },
+  chip(x) {
+    const off = x.status !== '진행중';
+    if (x.kind === 'HP') {
+      return `<span class="pchip hp ${off ? 'off' : ''}">${icon('globe', 13)} 홈페이지${x.reportDate && !off ? ` <small>1차 ${esc(x.reportDate.slice(5).replace('-', '/'))}</small>` : ''}${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(x.owner)}</small></span>`;
+    }
+    return `<span class="pchip ${off ? 'off' : ''}">${Types.badge('SNS', x.item)} ${esc(x.item)} <b>${esc(String(x.target))}</b>${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(x.owner)}</small></span>`;
+  },
+
+  /** 등록·수정 창 */
+  edit(g, reload) {
+    const isNew = !g;
+    g = g || { client: '', start: BOOT.today, memo: '', items: [] };
+    const sns = {}; let hp = null;
+    g.items.forEach(x => { if (x.kind === 'HP') hp = x; else sns[x.item] = x; });
+    const hasSns = Object.keys(sns).length > 0;
+    const stSel = (x, opts) => x && x.id ? `<select class="input sm" data-st="${esc(x.id)}">${opts.map(o => `<option ${x.status === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : '';
+    const clients = Array.from(new Set((BOOT.clients || []).map(c => c.name)));
+    openModal({
+      title: isNew ? '프로젝트 등록' : '프로젝트 수정', wide: true,
+      okText: isNew ? '등록' : '저장',
+      body: `
+        <div class="row" style="gap:12px">
+          <div class="field grow"><label>업체명</label><input class="input" name="client" list="projClients" value="${esc(g.client)}" required autocomplete="off">
+            <datalist id="projClients">${clients.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+          <div class="field" style="width:160px"><label>계약일</label><input class="input" type="date" name="start" value="${esc(g.start || BOOT.today)}"></div>
+        </div>
+        <div class="field"><label>계약 내용</label>
+          <div class="pk-box">
+            <label class="check pk-head"><input type="checkbox" id="pkSns" ${hasSns || isNew ? 'checked' : ''}> <b>SNS</b></label>
+            <div class="pk-rows" id="pkSnsRows">${PROJ_SNS.map(n => {
+              const x = sns[n];
+              return `<div class="pk-row ${x ? 'on' : ''}" data-item="${esc(n)}" data-id="${esc(x ? x.id : '')}">
+                <label class="check"><input type="checkbox" data-pick ${x ? 'checked' : ''}> ${Types.badge('SNS', n)} ${esc(n)}</label>
+                <input class="input sm" data-target inputmode="numeric" placeholder="목표수량" value="${esc(x ? String(x.target) : '')}">
+                <select class="input sm" data-owner>${this.staffOptions(x ? x.ownerId : this.defaultOwner('SNS'), 'SNS')}</select>
+                ${stSel(x, ['진행중', '계약종료'])}
+              </div>`;
+            }).join('')}</div>
+          </div>
+          <div class="pk-box">
+            <label class="check pk-head"><input type="checkbox" id="pkHp" ${hp ? 'checked' : ''}> <b>홈페이지</b></label>
+            <div class="pk-rows" id="pkHpRows">
+              <div class="pk-row on" data-id="${esc(hp ? hp.id : '')}">
+                <span class="pk-lbl">1차 보고 날짜</span>
+                <input class="input sm" type="date" data-report value="${esc(hp ? hp.reportDate : '')}">
+                <select class="input sm" data-owner>${this.staffOptions(hp ? hp.ownerId : this.defaultOwner('PROD'), 'PROD')}</select>
+                ${stSel(hp, ['진행중', '납품완료'])}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="field"><label>메모</label><textarea class="input" name="memo" rows="2">${esc(g.memo || '')}</textarea></div>
+        ${isNew ? '' : `<button type="button" class="btn sm ghost-danger" id="pjDel">${icon('trash', 14)} 프로젝트 삭제</button>`}`,
+      onOpen: f => {
+        const sync = () => {
+          $('#pkSnsRows', f).classList.toggle('hide', !$('#pkSns', f).checked);
+          $('#pkHpRows', f).classList.toggle('hide', !$('#pkHp', f).checked);
+          $$('#pkSnsRows .pk-row', f).forEach(r => r.classList.toggle('on', $('[data-pick]', r).checked));
+        };
+        $('#pkSns', f).onchange = sync; $('#pkHp', f).onchange = sync;
+        $$('[data-pick]', f).forEach(c => c.onchange = () => { sync(); if (c.checked) $('[data-target]', c.closest('.pk-row')).focus(); });
+        $$('[data-target]', f).forEach(i => i.oninput = () => {
+          i.value = i.value.replace(/\D/g, '').slice(0, 4);
+          const cb = $('[data-pick]', i.closest('.pk-row'));
+          if (i.value && !cb.checked) { cb.checked = true; sync(); }
+        });
+        sync();
+        const del = $('#pjDel', f);
+        if (del) del.onclick = async () => {
+          if (!confirm(`${g.client} 프로젝트를 삭제할까요?\n계약종료·납품완료로 두면 기록이 남아요. 삭제하면 되돌릴 수 없어요.`)) return;
+          try { await call('proj.delete', { groupId: g.id }); $('#modal').close(); toast('삭제했어요.'); reload(); } catch (e) { fail(e); }
+        };
+      },
+      async onOk(f) {
+        const items = [], status = [];
+        if ($('#pkSns', f).checked) $$('#pkSnsRows .pk-row', f).forEach(r => {
+          if (!$('[data-pick]', r).checked) return;
+          items.push({ id: r.dataset.id, kind: 'SNS', item: r.dataset.item, target: $('[data-target]', r).value.trim(), ownerId: $('[data-owner]', r).value });
+        });
+        if ($('#pkHp', f).checked) {
+          const r = $('#pkHpRows .pk-row', f);
+          items.push({ id: r.dataset.id, kind: 'HP', reportDate: $('[data-report]', r).value, ownerId: $('[data-owner]', r).value });
+        }
+        $$('[data-st]', f).forEach(s => {
+          const x = g.items.find(i => i.id === s.dataset.st);
+          if (x && x.status !== s.value && items.some(i => i.id === x.id)) status.push({ id: x.id, status: s.value });
+        });
+        await call('proj.save', { groupId: isNew ? '' : g.id, client: f.client.value, start: f.start.value, memo: f.memo.value, items });
+        for (const s of status) await call('proj.status', { ids: [s.id], status: s.status });
+        if (isNew && !(BOOT.clients || []).some(c => c.name === f.client.value.trim())) BOOT.clients.push({ name: f.client.value.trim(), team: '공통' });
+        toast(isNew ? '등록했어요.' : '저장했어요.');
+        reload();
+      }
+    });
+  }
+};
+
+PAGES.projects = {
+  title: '프로젝트',
+  render(el, params) {
+    let items = [];
+    const st = { view: params.view || '진행중', kind: '', q: '' };
+    const w = Proj.canEdit();
+    el.innerHTML = `<div class="page-head"><div><h1>프로젝트</h1></div>
+        ${w ? `<button class="btn primary" id="pjAdd">${icon('plus', 16)} 등록</button>` : ''}</div>
+      <div class="card hp-ctrl">
+        <div class="seg" id="pjView">${['진행중', '계약종료', '납품완료', '전체'].map(v => `<button data-v="${v}" class="${st.view === v ? 'on' : ''}">${v}</button>`).join('')}</div>
+        <select class="input sm" id="pjKind" style="width:120px"><option value="">전체 종류</option><option value="SNS">SNS</option><option value="HP">홈페이지</option></select>
+        <span class="grow"></span>
+        <input class="input sm" id="pjQ" placeholder="업체·담당자 검색" style="width:200px">
+      </div>
+      <div id="pjSum"></div>
+      <div class="card table-wrap"><div id="pjList">${skeleton(6)}</div></div>`;
+    if (w) $('#pjAdd', el).onclick = () => Proj.edit(null, load);
+    $$('#pjView [data-v]', el).forEach(b => b.onclick = () => { st.view = b.dataset.v; $$('#pjView [data-v]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    $('#pjKind', el).onchange = e => { st.kind = e.target.value; draw(); };
+    $('#pjQ', el).oninput = e => { st.q = e.target.value.trim(); draw(); };
+
+    const draw = () => {
+      const act = items.filter(x => x.status === '진행중');
+      const clientsOn = new Set(act.map(x => x.client)).size;
+      $('#pjSum', el).innerHTML = `<div class="stats">
+        <div class="card stat"><span>진행 중 업체</span><b>${clientsOn}<small>곳</small></b></div>
+        <div class="card stat"><span>SNS 진행</span><b>${act.filter(x => x.kind === 'SNS').length}<small>건</small></b></div>
+        <div class="card stat"><span>홈페이지 제작 중</span><b>${act.filter(x => x.kind === 'HP').length}<small>건</small></b></div>
+        <div class="card stat"><span>이번 달 SNS 목표</span><b>${act.filter(x => x.kind === 'SNS').reduce((s, x) => s + (x.target || 0), 0)}<small>건</small></b></div></div>`;
+      const q = st.q.toLowerCase();
+      const rows = Proj.groups(items).map(g => {
+        const vis = g.items.filter(x => (st.view === '전체' || x.status === st.view) && (!st.kind || x.kind === st.kind))
+          .sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
+        return Object.assign({}, g, { vis });
+      }).filter(g => g.vis.length && (!q || g.client.toLowerCase().includes(q) || g.items.some(x => x.owner.toLowerCase().includes(q))))
+        .sort((a, b) => a.client.localeCompare(b.client, 'ko'));
+      const box = $('#pjList', el);
+      if (!rows.length) {
+        box.innerHTML = `<div class="empty"><div class="big">📁</div>${items.length ? '조건에 맞는 프로젝트가 없어요.' : '등록된 프로젝트가 없어요.'}</div>`;
+        return;
+      }
+      box.innerHTML = `<table class="table hp-table"><colgroup><col style="width:200px"><col><col style="width:110px"><col style="width:200px"></colgroup>
+        <thead><tr><th>업체명</th><th>계약 내용</th><th class="c">계약일</th><th class="c"></th></tr></thead>
+        <tbody>${rows.map(g => {
+          const snsOn = g.items.filter(x => x.kind === 'SNS' && x.status === '진행중');
+          const hpOn = g.items.filter(x => x.kind === 'HP' && x.status === '진행중');
+          return `<tr>
+            <td>${w ? `<button class="linkbtn" data-edit="${esc(g.id)}">${esc(g.client)}</button>` : `<b>${esc(g.client)}</b>`}
+              ${g.memo ? `<div class="sub ell" style="font-size:12px;max-width:190px" title="${esc(g.memo)}">${esc(g.memo)}</div>` : ''}</td>
+            <td><div class="pchips">${g.vis.map(x => Proj.chip(x)).join('')}</div></td>
+            <td class="c num">${esc(g.start.slice(2).replace(/-/g, '.'))}</td>
+            <td class="c">${w ? `${hpOn.length ? `<button class="btn sm" data-done="${esc(hpOn.map(x => x.id).join(','))}">납품완료</button>` : ''}
+              ${snsOn.length ? `<button class="btn sm" data-end="${esc(snsOn.map(x => x.id).join(','))}" data-name="${esc(g.client)}">계약종료</button>` : ''}` : ''}</td>
+          </tr>`;
+        }).join('')}</tbody></table>`;
+      $$('[data-edit]', box).forEach(b => b.onclick = () => Proj.edit(Proj.groups(items).find(g => g.id === b.dataset.edit), load));
+      const setSt = async (ids, status, msg) => {
+        try { items = (await call('proj.status', { ids, status })).items; draw(); toast(msg); } catch (e) { fail(e); }
+      };
+      $$('[data-done]', box).forEach(b => b.onclick = () => {
+        const g = rows.find(r => r.items.some(x => x.id === b.dataset.done.split(',')[0]));
+        if (confirm(`${g.client} 홈페이지를 납품완료로 바꿀까요?`)) setSt(b.dataset.done.split(','), '납품완료', '납품완료로 바꿨어요.');
+      });
+      $$('[data-end]', box).forEach(b => b.onclick = () => {
+        if (confirm(`${b.dataset.name} SNS 계약을 종료할까요?\n다음 달부터 월간 목표에서 빠져요.`)) setSt(b.dataset.end.split(','), '계약종료', '계약을 종료했어요.');
+      });
+    };
+    const load = async () => {
+      try {
+        items = (await call('proj.list')).items;
+        draw();
+        if (params.open) { const g = Proj.groups(items).find(x => x.id === params.open); params.open = ''; if (g && w) Proj.edit(g, load); }
+      } catch (e) { fail(e); }
+    };
+    load();
+  }
+};
+
+/* ===== SNS > 월간 목표 ===== */
+const Goals = {
+  /** 이 달 목표 → { '담당자|업체|유형': {done,target} } */
+  async map(month) {
+    const r = await call('proj.goals', { month });
+    const m = {};
+    r.items.forEach(x => { m[`${x.ownerId}|${x.client}|${x.item}`] = x; });
+    return m;
+  }
+};
+
+PAGES['sns.goals'] = {
+  title: '월간 목표',
+  render(el, params) {
+    const month = params.month || BOOT.today.slice(0, 7);
+    const [y, m] = month.split('-').map(Number);
+    const shift = n => { const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+    el.innerHTML = `<div class="page-head"><div><h1>SNS팀 월간 목표</h1>
+        ${Sns.dateNav(`${y}년 ${m}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
+      <div class="row wrap"><button class="btn" id="goProj">${icon('project', 16)} 프로젝트에서 목표 수정</button>
+        <button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+      <div id="gBody"><div class="card pad">${skeleton(6)}</div></div>`;
+    $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.goals', { month: shift(b.dataset.nav === '1' ? 1 : -1) }));
+    const tm = $('[data-thism]', el); if (tm) tm.onclick = () => App.go('sns.goals', {});
+    $('#goProj', el).onclick = () => App.go('projects', {});
+    const load = async () => {
+      try {
+        const r = await call('proj.goals', { month });
+        const box = $('#gBody', el);
+        if (!r.items.length) {
+          box.innerHTML = `<div class="card empty"><div class="big">🎯</div>이 달 SNS 목표가 없어요.<br>프로젝트에서 SNS 계약을 등록하면 목표수량이 여기에 들어와요.</div>`;
+          return;
+        }
+        const owners = new Map();
+        r.items.forEach(x => {
+          if (!owners.has(x.ownerId)) {
+            const s = BOOT.staff.find(u => u.id === x.ownerId) || { id: x.ownerId, name: x.owner, color: '#9AA1AD' };
+            owners.set(x.ownerId, { p: s, items: [] });
+          }
+          owners.get(x.ownerId).items.push(x);
+        });
+        const list = Array.from(owners.values()).sort((a, b) => (b.p.id === BOOT.me.id) - (a.p.id === BOOT.me.id));
+        box.innerHTML = list.map(({ p, items }) => {
+          const tgt = items.reduce((s, x) => s + (x.target || 0), 0);
+          const dn = items.reduce((s, x) => s + Math.min(x.done, x.target || x.done), 0);
+          const byClient = new Map();
+          items.forEach(x => { if (!byClient.has(x.client)) byClient.set(x.client, []); byClient.get(x.client).push(x); });
+          const clients = Array.from(byClient.entries()).sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+          return `<div class="card goal-card">
+            <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}</h3>
+              <span class="sub">업체 ${clients.length}곳 · 목표 ${tgt}건 중 ${dn}건 완료</span></div>${ring(dn, tgt, 56)}</div>
+            <div class="goal-rows">${clients.map(([c, xs]) => `<div class="goal-row">
+              <div class="goal-client">${esc(c)}${xs.some(x => x.status !== '진행중') ? ' <small class="muted">종료</small>' : ''}</div>
+              <div class="goal-cells">${xs.sort((a, b) => PROJ_SNS.indexOf(a.item) - PROJ_SNS.indexOf(b.item)).map(x => {
+                const t = Types.get('SNS', x.item);
+                const pc = x.target ? Math.min(100, Math.round(x.done / x.target * 100)) : 0;
+                const full = x.target && x.done >= x.target;
+                return `<div class="gcell ${full ? 'full' : ''}" style="--c:${esc(t.color)}" title="${esc(x.item)} 완료 ${x.done} / 목표 ${x.target}${x.planned ? ` · 예정 ${x.planned}` : ''}">
+                  <i style="width:${pc}%"></i><span>${esc(x.item)}</span><b>${x.done}/${x.target}</b>${full ? '<em>✓</em>' : ''}</div>`;
+              }).join('')}</div></div>`).join('')}</div></div>`;
+        }).join('');
+      } catch (e) { fail(e); }
+    };
+    $('#refresh', el).onclick = load;
+    load();
+  }
+};
+
+/* ===== 공통 > 업체정보 ===== */
+const ClientInfo = {
+  async open(id, reload) {
+    let c;
+    try { c = await call('clients.get', { id }); } catch (e) { return fail(e); }
+    const w = Proj.canEdit();
+    openModal({
+      title: c.name, okText: '닫기', wide: true,
+      body: `<div class="row" style="gap:6px;margin-bottom:10px">
+          <button type="button" class="btn sm" id="ciCopy" ${c.info ? '' : 'disabled'}>${icon('copy', 14)} 전체 복사</button>
+          ${w ? `<button type="button" class="btn sm" id="ciEdit">${icon('edit', 14)} 수정</button>` : ''}
+          <span class="grow"></span>${c.updatedAt ? `<span class="muted" style="font-size:12px">${esc(c.updatedAt.slice(0, 16))} 수정</span>` : ''}</div>
+        <div class="info-view">${c.info ? esc(c.info) : '<span class="muted">아직 적힌 정보가 없어요.</span>'}</div>`,
+      onOpen: f => {
+        const cancel = $('.modal-foot [data-close]', f); if (cancel) cancel.remove();
+        $('#ciCopy', f).onclick = () => copyText(c.info, '업체 정보를 복사했어요.');
+        const ed = $('#ciEdit', f); if (ed) ed.onclick = () => this.edit(c, reload);
+      },
+      onOk() {}
+    });
+  },
+  edit(c, reload) {
+    const isNew = !c;
+    c = c || { name: '', info: '' };
+    openModal({
+      title: isNew ? '업체 등록' : `${c.name} 정보 수정`, wide: true,
+      okText: isNew ? '등록' : '저장',
+      body: `<div class="field"><label>업체명</label><input class="input" name="name" value="${esc(c.name)}" required></div>
+        <div class="field"><label>업체 정보</label><textarea class="input info-edit" name="info" rows="16" placeholder="특징, 이슈, 보유 장비, 강조할 점 등 자유롭게">${esc(c.info)}</textarea></div>`,
+      async onOk(f) {
+        const r = await call('clients.saveInfo', { id: c.id || '', name: f.name.value, info: f.info.value });
+        toast(isNew ? '등록했어요.' : '저장했어요.');
+        if (isNew) BOOT.clients.push({ name: f.name.value.trim(), team: '공통' });
+        reload();
+        setTimeout(() => ClientInfo.open(r.id, reload), 0);
+      }
+    });
+  }
+};
+
+PAGES.clients = {
+  title: '업체정보',
+  render(el) {
+    let list = [], projs = [];
+    const st = { q: '', only: false };
+    const w = Proj.canEdit();
+    el.innerHTML = `<div class="page-head"><div><h1>업체정보</h1></div>
+        ${w ? `<button class="btn primary" id="ciAdd">${icon('plus', 16)} 등록</button>` : ''}</div>
+      <div class="card hp-ctrl">
+        <div class="seg" id="ciView"><button data-v="all" class="on">전체</button><button data-v="on">진행 중 업체</button></div>
+        <span class="grow"></span><input class="input sm" id="ciQ" placeholder="업체명·내용 검색" style="width:220px"></div>
+      <div class="card table-wrap"><div id="ciList">${skeleton(8)}</div></div>`;
+    if (w) $('#ciAdd', el).onclick = () => ClientInfo.edit(null, load);
+    $$('#ciView [data-v]', el).forEach(b => b.onclick = () => { st.only = b.dataset.v === 'on'; $$('#ciView [data-v]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    $('#ciQ', el).oninput = e => { st.q = e.target.value.trim().toLowerCase(); draw(); };
+    const draw = () => {
+      const act = projs.filter(x => x.status === '진행중');
+      const rows = list.filter(c => {
+        if (st.only && !act.some(x => x.client === c.name)) return false;
+        return !st.q || c.name.toLowerCase().includes(st.q) || c.preview.toLowerCase().includes(st.q);
+      });
+      const box = $('#ciList', el);
+      if (!rows.length) { box.innerHTML = `<div class="empty"><div class="big">🏢</div>조건에 맞는 업체가 없어요.</div>`; return; }
+      box.innerHTML = `<table class="table hp-table"><colgroup><col style="width:210px"><col style="width:300px"><col><col style="width:110px"></colgroup>
+        <thead><tr><th>업체명</th><th>진행 중 계약</th><th>정보</th><th class="c">수정일</th></tr></thead>
+        <tbody>${rows.map(c => {
+          const mine = act.filter(x => x.client === c.name).sort((a, b) => Proj.itemOrder(a) - Proj.itemOrder(b));
+          return `<tr><td><button class="linkbtn" data-ci="${esc(c.id)}">${esc(c.name)}</button></td>
+            <td>${mine.length ? `<div class="pchips">${mine.map(x => x.kind === 'HP' ? `<span class="pchip hp">${icon('globe', 13)} 홈페이지</span>` : `<span class="pchip">${Types.badge('SNS', x.item)} ${esc(x.item)}</span>`).join('')}</div>` : '<span class="muted">-</span>'}</td>
+            <td class="ell sub">${c.hasInfo ? esc(c.preview) : '<span class="muted">-</span>'}</td>
+            <td class="c num sub">${esc(c.updatedAt ? c.updatedAt.slice(2, 10).replace(/-/g, '.') : '')}</td></tr>`;
+        }).join('')}</tbody></table>`;
+      $$('[data-ci]', box).forEach(b => b.onclick = () => ClientInfo.open(b.dataset.ci, load));
+    };
+    const load = async () => {
+      try {
+        const [a, b] = await Promise.all([call('clients.infoList'), call('proj.list')]);
+        list = a; projs = b.items; draw();
+      } catch (e) { fail(e); }
+    };
+    load();
   }
 };
 </script>
@@ -2703,83 +2978,8 @@ PAGES.ceo = {
   }
 };
 
-/* ===== 업체 ===== */
-PAGES.clients = {
-  title: '업체',
-  async render(el) {
-    el.innerHTML = pageHead('업체', 'SNS·제작 업무에서 자동완성되는 업체 목록입니다',
-      has('admin') ? `<button class="btn primary" id="addClient">${icon('plus', 16)} 업체 추가</button>` : '') +
-      `<div class="card" id="clientBox"><div style="padding:20px">${skeleton(5)}</div></div>`;
-    if (has('admin')) $('#addClient', el).onclick = () => clientModal(null, draw);
-    async function draw() {
-      try {
-        const list = await call('clients.list');
-        drawClients($('#clientBox', el), list, draw);
-      } catch (e) { fail(e); }
-    }
-    draw();
-  }
-};
-
-function drawClients(box, list, reload) {
-  if (!list.length) {
-    box.innerHTML = `<div class="empty"><div class="big">🏢</div>등록된 업체가 없습니다.<br>7단계 데이터 이전 때 기존 시트의 업체가 자동으로 들어옵니다.</div>`;
-    return;
-  }
-  const teamName = t => t === 'SNS' ? 'SNS팀' : t === 'PROD' ? '제작팀' : '공통';
-  box.innerHTML = `<div class="table-wrap"><table class="table">
-    <thead><tr><th>업체명</th><th>팀</th><th>진행구분</th><th>상태</th><th>메모</th>${has('admin') ? '<th></th>' : ''}</tr></thead>
-    <tbody>${list.map(c => `<tr>
-      <td><b>${esc(c.name)}</b></td><td>${esc(teamName(c.team))}</td><td>${esc(c.mode || '-')}</td>
-      <td>${c.active ? '<span class="pill ok">활성</span>' : '<span class="pill">비활성</span>'}</td>
-      <td class="sub">${esc(c.memo || '')}</td>
-      ${has('admin') ? `<td style="text-align:right"><button class="btn sm" data-edit="${esc(c.id)}">수정</button></td>` : ''}
-    </tr>`).join('')}</tbody></table></div>`;
-  $$('[data-edit]', box).forEach(b => b.onclick = () => clientModal(list.find(c => c.id === b.dataset.edit), reload));
-}
-
-function clientModal(c, reload) {
-  c = c || { team: '공통', mode: '단독', active: true };
-  openModal({
-    title: c.id ? '업체 수정' : '업체 추가',
-    body: `
-      <div class="field"><label>업체명</label><input class="input" name="name" value="${esc(c.name || '')}" required></div>
-      <div class="row" style="gap:12px">
-        <div class="field grow"><label>팀</label><select class="input" name="team">
-          ${['공통', 'SNS', 'PROD'].map(t => `<option value="${t}" ${c.team === t ? 'selected' : ''}>${t === 'SNS' ? 'SNS팀' : t === 'PROD' ? '제작팀' : '공통'}</option>`).join('')}
-        </select></div>
-        <div class="field grow"><label>진행구분</label><select class="input" name="mode">
-          ${['단독', '공동'].map(m => `<option ${c.mode === m ? 'selected' : ''}>${m}</option>`).join('')}
-        </select></div>
-      </div>
-      <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(c.memo || '')}"></div>
-      <label class="check"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> 활성</label>`,
-    async onOk(f) {
-      await call('clients.save', { id: c.id, name: f.name.value, team: f.team.value, mode: f.mode.value, memo: f.memo.value, active: f.active.checked });
-      toast('저장했습니다.');
-      reload();
-    }
-  });
-}
-
-/* ===== 준비 중 페이지 (다음 단계에서 교체) ===== */
-[
-  ['sns.today', '오늘 한눈에', '2단계', 'SNS팀 담당자별 오늘 업무를 카드로 보고, 빠르게 입력·체크해요.'],
-  ['sns.week', '주간 보드', '2단계', '담당자 × 월~금 보드. 기존 주간 업무일지와 같은 모양이에요.'],
-  ['sns.goals', '월간 목표', '3단계', '업체별 월 목표·완료·잔여·달성률을 자동으로 계산해요.'],
-  ['sns.person', '담당자', '3단계', '한 사람의 월간 달력과 업체별 진도, 받은 피드백을 봐요.'],
-  ['prod.today', '오늘 한눈에', '4단계', '제작팀 담당자별 오늘 업무와 진행 중 프로젝트를 봐요.'],
-  ['prod.calendar', '업무 달력', '4단계', '기존 개인 월 달력 업무일지를 대체해요.'],
-  ['prod.projects', '프로젝트', '4단계', '리뉴얼 같은 긴 작업을 단계별 보드로 관리해요.'],
-  ['prod.homepage', '홈페이지 갱신', '5단계', ''],
-  ['prod.payments', '정기결제', '5단계', '구독 서비스 결제일과 금액을 관리해요.']
-].forEach(([key, title, step, desc]) => {
-  if (PAGES[key]) return;
-  PAGES[key] = {
-    title,
-    render(el) { el.innerHTML = pageHead(title) + soon(title, step, desc); }
-  };
-});
+/* ===== 준비 중 페이지 ===== */
+PAGES['sns.person'] = PAGES['sns.person'] || { title: '담당자', render(el) { el.innerHTML = pageHead('담당자') + soon('담당자'); } };
 </script>
 
   <script>App.start();</script>
