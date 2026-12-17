@@ -3575,17 +3575,18 @@ PAGES.clients = {
   title: '업체정보',
   render(el) {
     let list = [], projs = [];
-    const st = { q: '', only: false };
+    // 업체정보만 예외: 진행중이 기본·첫 탭
+    const st = { q: '', view: 'on' };
     const w = Proj.canEdit();
     const dot = d => d ? d.slice(0, 10).replace(/-/g, '.') : '';
     el.innerHTML = `<div class="page-head"><div><h1>업체정보</h1></div>
         ${w ? `<button class="btn primary" id="ciAdd">${icon('plus', 16)} 등록</button>` : ''}</div>
       <div class="card hp-ctrl">
-        <div class="seg" id="ciView"><button data-v="all" class="on">전체</button><button data-v="on">진행 중</button><button data-v="hidden">숨김</button></div>
+        <div class="seg" id="ciView"><button data-v="on" class="on">진행중</button><button data-v="ended">계약종료</button><button data-v="all">전체</button><button data-v="hidden">숨김</button></div>
         <span class="grow"></span><input class="input sm" id="ciQ" placeholder="업체명·담당자·내용 검색" style="width:240px"></div>
       <div id="ciList" class="ci-grid">${[1, 2, 3].map(() => `<div class="card pad">${skeleton(4)}</div>`).join('')}</div>`;
     if (w) $('#ciAdd', el).onclick = () => ClientInfo.edit(null, load);
-    $$('#ciView [data-v]', el).forEach(b => b.onclick = () => { st.only = b.dataset.v === 'on'; st.hidden = b.dataset.v === 'hidden'; $$('#ciView [data-v]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    $$('#ciView [data-v]', el).forEach(b => b.onclick = () => { st.view = b.dataset.v; $$('#ciView [data-v]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
     $('#ciQ', el).oninput = e => { st.q = e.target.value.trim().toLowerCase(); draw(); };
 
     /** 업체별 계약 요약 */
@@ -3604,13 +3605,14 @@ PAGES.clients = {
     const draw = () => {
       const rows = list.map(c => Object.assign({}, c, { s: summary(c.name) })).filter(c => {
         if (c.parent) return false;
-        if (st.hidden ? c.active !== false : c.active === false) return false;
-        if (st.only && !c.s.on.length) return false;
+        if (st.view === 'hidden' ? c.active !== false : c.active === false) return false;
+        if (st.view === 'on' && !c.s.on.length) return false;
+        if (st.view === 'ended' && (c.s.on.length || !c.s.mine.length)) return false;
         if (!st.q) return true;
         return c.name.toLowerCase().includes(st.q) || clientKids(c.name).some(k => k.toLowerCase().includes(st.q)) || c.preview.toLowerCase().includes(st.q) || c.s.owners.some(o => o.toLowerCase().includes(st.q));
       });
       const box = $('#ciList', el);
-      if (!rows.length) { box.innerHTML = `<div class="card empty" style="grid-column:1/-1"><div class="big">🏢</div>${st.hidden ? '숨긴 업체가 없어요.' : st.only ? '진행 중인 계약이 있는 업체가 없어요.' : '조건에 맞는 업체가 없어요.'}</div>`; return; }
+      if (!rows.length) { box.innerHTML = `<div class="card empty" style="grid-column:1/-1"><div class="big">🏢</div>${st.q ? '조건에 맞는 업체가 없어요.' : st.view === 'hidden' ? '숨긴 업체가 없어요.' : st.view === 'on' ? '진행 중인 계약이 있는 업체가 없어요.' : st.view === 'ended' ? '계약이 끝난 업체가 없어요.' : '등록된 업체가 없어요.'}</div>`; return; }
       box.innerHTML = rows.map(c => {
         const s = c.s;
         const state = s.on.length ? '<span class="pill ok">진행중</span>' : s.mine.length ? '<span class="pill">계약종료</span>' : '';
