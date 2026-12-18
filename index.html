@@ -716,9 +716,9 @@ form>.request-state{padding:0 20px}
 .psum-l{display:flex;flex-direction:column;gap:12px}
 .psum-l .stat{margin:0}
 .rep-card{margin:0;min-width:0}
-.rep-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin-top:8px}
+.rep-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;margin-top:8px}
 .rep-row{display:grid;grid-template-columns:minmax(0,1fr) auto 112px;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;font-size:13px}
-.rep-row:nth-child(4n+1),.rep-row:nth-child(4n+2){background:#FAFBFC}
+.rep-row:nth-child(6n+1),.rep-row:nth-child(6n+2),.rep-row:nth-child(6n+3){background:#FAFBFC}
 .rep-row.done .rep-c{color:var(--sub)}
 .rep-c{font-weight:600}
 .rep-d{font-size:12.5px;color:var(--sub);white-space:nowrap}
@@ -732,7 +732,8 @@ form>.request-state{padding:0 20px}
 .rep-chk input:focus-visible+span{outline:2px solid var(--primary);outline-offset:1px}
 .rep-chk input:disabled+span{cursor:default;opacity:.7}
 .rep-date.input{height:28px;padding:0 6px;font-size:12.5px}
-@media (max-width:1300px){.rep-list{grid-template-columns:1fr}.rep-row:nth-child(4n+1),.rep-row:nth-child(4n+2){background:none}.rep-row:nth-child(odd){background:#FAFBFC}}
+@media (max-width:1600px){.rep-list{grid-template-columns:repeat(2,minmax(0,1fr))}.rep-row:nth-child(n){background:none}.rep-row:nth-child(4n+1),.rep-row:nth-child(4n+2){background:#FAFBFC}}
+@media (max-width:1150px){.rep-list{grid-template-columns:1fr}.rep-row:nth-child(n){background:none}.rep-row:nth-child(odd){background:#FAFBFC}}
 @media (max-width:860px){.psum2{grid-template-columns:1fr}.psum-l{flex-direction:row}.psum-l .stat{flex:1}.rep-row{grid-template-columns:minmax(0,1fr) auto auto}.rep-row .rep-date:not(.input){display:none}.rep-row .rep-date.input{grid-column:1/-1;justify-self:end}}
 .rep-chip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;font-size:12.5px;color:var(--sub);white-space:nowrap;cursor:pointer}
 .rep-chip:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
@@ -751,6 +752,9 @@ form>.request-state{padding:0 20px}
 .sub-edit{border:1px solid var(--line);background:#fff;border-radius:7px;padding:1px 7px;font-size:12px;color:var(--sub);display:inline-flex;align-items:center;gap:3px;cursor:pointer}
 .sub-edit:hover{border-color:var(--primary);color:var(--primary)}
 .ci-del:hover{color:var(--danger);background:#FDECEC}
+.rep-row.editing{grid-template-columns:minmax(0,1fr) auto}
+.rep-edit{display:inline-flex;align-items:center;gap:4px;justify-self:end}
+.rep-edit .input{width:138px;height:30px;padding:0 6px}
 </style>
 
 </head>
@@ -2333,12 +2337,26 @@ PAGES['sns.person'] = {
         } catch (e) { fail(e); }
         drawReports();
       };
-      $$('[data-rep]', box).forEach(b => b.onclick = () => setRep(b.dataset.rep, BOOT.today));
+      // 전달완료·날짜 바꾸기: 그 자리에 날짜 칸 (기본 오늘, 바꿔서 저장)
+      const openEdit = (b, client, cur) => {
+        const row = b.closest('.rep-row');
+        $$('.rep-d, .rep-done, .rep-chip', row).forEach(x => x.remove());
+        row.classList.add('editing');
+        const ed = document.createElement('span');
+        ed.className = 'rep-edit';
+        ed.innerHTML = `<input type="date" class="input sm" value="${esc(cur || BOOT.today)}" max="${esc(D.add(BOOT.today, 31))}" aria-label="전달일">
+          <button type="button" class="btn sm primary">저장</button><button type="button" class="icon-btn sm" title="취소" aria-label="취소">${icon('x', 13)}</button>`;
+        row.appendChild(ed);
+        const [inp, ok, no] = [$('input', ed), $('.btn', ed), $('.icon-btn', ed)];
+        const save = () => { if (!inp.value) return toast('전달한 날짜를 고르세요.', true); setRep(client, inp.value); };
+        ok.onclick = save; no.onclick = () => drawReports();
+        inp.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') drawReports(); };
+        inp.focus();
+      };
+      $$('[data-rep]', box).forEach(b => b.onclick = () => openEdit(b, b.dataset.rep, ''));
       $$('[data-repoff]', box).forEach(b => b.onclick = () => { if (confirm(`${b.dataset.repoff} 보고서 전달완료를 취소할까요?`)) setRep(b.dataset.repoff, ''); });
       $$('[data-repdate]', box).forEach(b => {
-        const inp = b.nextElementSibling;
-        b.onclick = () => { try { inp.showPicker(); } catch (e) { inp.focus(); inp.click(); } };
-        inp.onchange = () => { if (inp.value) setRep(b.dataset.repdate, inp.value); };
+        b.onclick = () => openEdit(b, b.dataset.repdate, b.nextElementSibling.value);
       });
     };
     const load = async () => {
