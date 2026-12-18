@@ -2784,9 +2784,9 @@ PAGES['prod.homepage'] = {
     const P = Hp.period();
     const y = +BOOT.today.slice(0, 4), m = +BOOT.today.slice(5, 7);
     const thisEnd = D.fmt(new Date(y, m, 0)), nextStart = D.add(thisEnd, 1);
-    const VIEWS = [['all', '전체 목록'], ['period', `이번달+다음달 (${P.label})`], ['this', `이번달 (${m}월)`], ['next', `다음달 (${m === 12 ? 1 : m + 1}월)`],
+    const VIEWS = [['period', `이번달+다음달 (${P.label})`], ['all', '전체 목록'], ['this', `이번달 (${m}월)`], ['next', `다음달 (${m === 12 ? 1 : m + 1}월)`],
       ['overdue', '기한 초과'], ['week', '7일 이내 만료'], ['decide', '결정 대기'], ['unpaid', '미수금'], ['history', '갱신이력']];
-    const st = { data: null, view: params.view || (has('ceo') ? 'decide' : 'all'), q: '', kind: '', prog: '', limit: 200 };
+    const st = { data: null, view: params.view || (has('ceo') && !has('admin') ? 'decide' : 'period'), q: '', kind: '', prog: '', limit: 200 };
     const edit = Hp.canProd() || Hp.canDecide();
     el.innerHTML = `<div class="page-head"><div><h1>홈페이지 갱신</h1></div>
       <div class="row wrap">${Hp.canProd() ? `<button class="btn primary" id="hpAdd">${icon('plus', 16)} 등록</button>` : ''}</div></div>
