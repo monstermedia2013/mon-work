@@ -631,6 +631,12 @@ body.logged-out .topbar, body.logged-out .side, body.logged-out .main, body.logg
 .hp-line .flag{padding:3px 7px;font-size:12px}
 .hp-line .btn.sm{padding:4px 10px}
 .project-table .project-sns{min-width:190px}
+.pj-until{font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap}
+.pj-until small{margin-left:4px;font-weight:700}
+.pj-until.rd-soon{color:#C2410C;font-weight:600}
+.pj-until.rd-over{color:var(--danger);font-weight:700}
+.pk-until{display:flex;flex-direction:column;gap:6px;width:170px}
+.pk-until .check{height:20px;margin-top:2px;white-space:nowrap}
 .project-table .project-website{min-width:200px;border-left:1px solid var(--line)}
 .project-table .project-website .hp-line{flex-wrap:wrap}
 .project-table .project-website .hp-line:first-child{margin-top:0}
@@ -3145,8 +3151,10 @@ const Proj = {
     const map = new Map();
     items.forEach(x => {
       const k = String(x.client || '').trim() || x.groupId;
-      if (!map.has(k)) map.set(k, { id: x.groupId, ids: [], client: x.client, start: x.start, memo: x.memo, items: [] });
+      if (!map.has(k)) map.set(k, { id: x.groupId, ids: [], client: x.client, start: x.start, memo: x.memo, until: '', created: '', items: [] });
       const g = map.get(k);
+      if (x.status === '진행중' && x.until && x.until > g.until) g.until = x.until;
+      if ((x.createdAt || '') > g.created) g.created = x.createdAt || '';
       if (g.ids.indexOf(x.groupId) < 0) g.ids.push(x.groupId);
       if (x.start && (!g.start || x.start < g.start)) g.start = x.start;
       if (!g.memo && x.memo) g.memo = x.memo;
@@ -3231,6 +3239,8 @@ const Proj = {
           <div class="field grow"><label>업체명</label><input class="input" name="client" list="projClients" value="${esc(g.client)}" required autocomplete="off">
             <datalist id="projClients">${clients.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
           <div class="field" style="width:160px"><label>계약일</label><input class="input" type="date" name="start" value="${esc(g.start || BOOT.today)}"></div>
+          <div class="field pk-until"><label class="check" title="몇 달만 하기로 한 계약이면 체크하고 끝나는 날을 넣어요"><input type="checkbox" name="fixed" ${g.until ? 'checked' : ''}> 기간 계약</label>
+            <input class="input" type="date" name="until" value="${esc(g.until || '')}" ${g.until ? '' : 'hidden'} aria-label="종료 예정일"></div>
         </div>
         <div class="field"><label>계약 내용</label>
           <div class="pk-box">
@@ -3272,6 +3282,7 @@ const Proj = {
         <div class="field"><label>참고사항</label><textarea class="input" name="memo" rows="2" placeholder="예: 주 2건 업로드, 매월 10일 보고">${esc(g.memo || '')}</textarea></div>
         ${isNew ? '' : `<button type="button" class="btn sm ghost-danger" id="pjDel">${icon('trash', 14)} 프로젝트 삭제</button>`}`,
       onOpen: f => {
+        f.fixed.onchange = () => { f.until.hidden = !f.fixed.checked; if (f.fixed.checked && !f.until.value) f.until.value = D.add(f.start.value || BOOT.today, 89); };
         const sync = () => {
           $('#pkSnsRows', f).classList.toggle('hide', !$('#pkSns', f).checked);
           $('#pkHpRows', f).classList.toggle('hide', !$('#pkHp', f).checked);
@@ -3315,7 +3326,8 @@ const Proj = {
         });
         const newName = f.client.value.trim();
         if (!isNew && newName && newName !== g.client && !(BOOT.clients || []).some(c => c.name === newName) && !confirm(`업체명을 '${g.client}' → '${newName}'(으)로 바꿀까요?\n이 업체의 지난 업무·목표·프로젝트 기록의 업체명도 함께 바뀌어요.`)) return false;
-        const saved = await call('proj.save', { groupId: isNew ? '' : g.id, groupIds: isNew ? [] : g.ids, client: f.client.value, start: f.start.value, memo: f.memo.value, items });
+        if (f.fixed.checked && !f.until.value) throw new Error('기간 계약이면 종료 예정일을 넣어주세요.');
+        const saved = await call('proj.save', { groupId: isNew ? '' : g.id, groupIds: isNew ? [] : g.ids, client: f.client.value, start: f.start.value, until: f.fixed.checked ? f.until.value : '', memo: f.memo.value, items });
         if (saved && saved.renamed !== undefined && !isNew && newName !== g.client) Proj.renameLocal(g.client, newName);
         let applied = 0;
         try {
@@ -3339,7 +3351,7 @@ PAGES.projects = {
   title: '프로젝트',
   render(el, params) {
     let items = null;
-    const st = { view: params.view || '전체', kind: '', owner: '', due: '', q: '' };
+    const st = { view: params.view || '전체', kind: '', owner: '', due: '', q: '', sort: 'start', dir: -1 };
     const w = Proj.canEdit();
     el.innerHTML = `<div class="page-head"><div><h1>프로젝트</h1></div>
         ${w ? `<button class="btn primary" id="pjAdd">${icon('plus', 16)} 등록</button>` : ''}</div>
@@ -3349,6 +3361,8 @@ PAGES.projects = {
         <select class="input sm" id="pjOwner" aria-label="담당자" style="width:140px"><option value="">전체 담당자</option><option value="unassigned">미배정</option></select>
         <select class="input sm" id="pjDue" aria-label="납품 기한" style="width:145px"><option value="">전체 기한</option><option value="overdue">납품 기한 초과</option><option value="week">7일 이내 납품</option></select>
         <span class="grow"></span><b id="pjCount"></b>
+        <select class="input sm" id="pjSort" aria-label="정렬" style="width:100px"><option value="start">계약순</option><option value="name">이름순</option></select>
+        <button class="btn sm" id="pjDir" title="정렬 방향 바꾸기"></button>
         <input class="input sm" id="pjQ" placeholder="업체·담당자 검색" style="width:200px">
       </div>
       <p class="request-state" data-load-state></p>
@@ -3360,6 +3374,10 @@ PAGES.projects = {
     $('#pjOwner', el).onchange = e => { st.owner = e.target.value; draw(); };
     $('#pjDue', el).onchange = e => { st.due = e.target.value; draw(); };
     $('#pjQ', el).oninput = e => { st.q = e.target.value.trim(); draw(); };
+    const dirLabel = () => { $('#pjDir', el).textContent = st.sort === 'start' ? (st.dir < 0 ? '최근순 ↓' : '오래된순 ↑') : (st.dir > 0 ? '가나다 ↑' : '가나다 역순 ↓'); };
+    $('#pjSort', el).onchange = e => { st.sort = e.target.value; st.dir = st.sort === 'start' ? -1 : 1; dirLabel(); draw(); };
+    $('#pjDir', el).onclick = () => { st.dir = -st.dir; dirLabel(); draw(); };
+    dirLabel();
 
     const draw = () => {
       if (!items) return;
@@ -3392,10 +3410,13 @@ PAGES.projects = {
         const starts = b.parts.map(g => g.start).filter(Boolean).sort();
         return Object.assign({}, b.parts[0], {
           client: b.root, parts: b.parts, start: starts[0] || '',
+          until: b.parts.map(g => g.until).filter(Boolean).sort().pop() || '', created: b.parts.map(g => g.created).sort().pop() || '',
           memo: b.parts.map(g => g.memo).filter(Boolean).filter((m, i, a) => a.indexOf(m) === i).join(' / '),
           items: [].concat(...b.parts.map(g => g.items)), vis: [].concat(...b.parts.map(g => g.vis))
         });
-      }).sort((a, b) => a.client.localeCompare(b.client, 'ko'));
+      }).sort((a, b) => st.sort === 'name'
+        ? st.dir * a.client.localeCompare(b.client, 'ko')
+        : st.dir * ((a.start || '').localeCompare(b.start || '') || (a.created || '').localeCompare(b.created || '') || -a.client.localeCompare(b.client, 'ko')));
       $('#pjCount', el).textContent = brows.length + '건';
       const box = $('#pjList', el);
       if (!rows.length) {
@@ -3403,8 +3424,8 @@ PAGES.projects = {
         return;
       }
       const hasHp = rows.some(g => g.items.some(x => x.kind === 'HP' && (st.view === '전체' || x.status === st.view || st.view === '진행중')));
-      box.innerHTML = `<table class="table hp-table project-table"><colgroup><col style="width:240px"><col>${hasHp ? '<col style="width:34%">' : ''}<col style="width:16%"><col style="width:84px"></colgroup>
-        <thead><tr><th>업체명</th><th class="project-sns">SNS 계약</th>${hasHp ? '<th class="project-website">홈페이지 계약</th>' : ''}<th>참고사항</th><th class="c">계약일</th></tr></thead>
+      box.innerHTML = `<table class="table hp-table project-table"><colgroup><col style="width:190px"><col>${hasHp ? '<col style="width:34%">' : ''}<col style="width:16%"><col style="width:112px"></colgroup>
+        <thead><tr><th>업체명</th><th class="project-sns">SNS 계약</th>${hasHp ? '<th class="project-website">홈페이지 계약</th>' : ''}<th>참고사항</th><th class="c">계약 기간</th></tr></thead>
         <tbody>${brows.map(g => {
           const snsOn = g.items.filter(x => x.kind === 'SNS' && x.status === '진행중');
           const websites = g.vis.filter(x => x.kind === 'HP');
@@ -3427,7 +3448,11 @@ PAGES.projects = {
             <td class="project-sns" data-label="SNS">${snsCell}</td>
             ${hasHp ? `<td class="project-website" data-label="홈페이지">${websites.map(x => Proj.hpLine(x, w)).join('')}</td>` : ''}
             <td class="pj-note" data-label="참고">${g.memo ? esc(g.memo) : '<span class="muted">-</span>'}</td>
-            <td class="c num pj-start" data-label="계약일">${esc(g.start.slice(2).replace(/-/g, '.'))}</td>
+            <td class="c num pj-start" data-label="계약 기간">${esc(g.start.slice(2).replace(/-/g, '.'))}${g.until ? (() => {
+              const n = Math.round((D.parse(g.until) - D.parse(BOOT.today)) / 86400000);
+              const cls = n < 0 ? 'rd-over' : n <= 30 ? 'rd-soon' : '';
+              return `<div class="pj-until ${cls}" title="기간 계약 · 종료 예정일${n < 0 ? ' 지남 (계약종료 처리하세요)' : ''}">~${esc(g.until.slice(2).replace(/-/g, '.'))}${cls ? `<small>${n < 0 ? '지남' : n === 0 ? '오늘' : 'D-' + n}</small>` : ''}</div>`;
+            })() : '<div class="pj-until muted">계속</div>'}</td>
           </tr>`;
         }).join('')}</tbody></table>`;
       $$('[data-edit]', box).forEach(b => b.onclick = () => Proj.edit(Proj.groups(items).find(g => g.id === b.dataset.edit), load));
@@ -3714,7 +3739,8 @@ PAGES.clients = {
       const ends = mine.map(x => x.end).filter(Boolean).sort();
       const owners = Array.from(new Set(shown.map(x => Proj.histText(x)).filter(Boolean)));
       const domains = Array.from(new Set(mine.filter(x => x.kind === 'HP' && x.domain).map(x => x.domain)));
-      return { mine, on, shown, owners, domains, start: starts[0] || '', end: on.length ? '' : (ends[ends.length - 1] || '') };
+      const until = on.map(x => x.until).filter(Boolean).sort().pop() || '';
+      return { mine, on, shown, owners, domains, start: starts[0] || '', end: on.length ? '' : (ends[ends.length - 1] || ''), until };
     };
 
     const draw = () => {
@@ -3741,7 +3767,7 @@ PAGES.clients = {
           <div class="ci-split"><div class="ci-line"><span class="k">담당자</span><span class="grow">${s.owners.length ? esc(s.owners.join(', ')) : '<span class="muted">-</span>'}</span></div>
             <div class="ci-line">${s.mine.some(x => x.kind === 'SNS') ? `<span class="k">보고일</span>${c.noReport ? '<span>없음</span>' : `<span title="주말·공휴일이면 앞 평일">매월 ${c.reportDay || 25}일</span>`}` : ''}</div></div>
           ${s.domains.length ? `<div class="ci-line"><span class="k">도메인</span><span class="ell">${s.domains.map(d => `<a href="https://${esc(d)}" target="_blank" rel="noopener">${esc(d)}</a>`).join(', ')}</span></div>` : ''}
-          <div class="ci-line"><span class="k">계약기간</span><span class="num">${s.start ? `${dot(s.start)} ~ ${s.end ? dot(s.end) : ''}` : '<span class="muted">-</span>'}</span></div>
+          <div class="ci-line"><span class="k">계약기간</span><span class="num">${s.start ? `${dot(s.start)} ~ ${s.end ? dot(s.end) : s.until ? `${dot(s.until)} <small class="muted">예정</small>` : ''}` : '<span class="muted">-</span>'}</span></div>
           <div class="ci-foot">
             <button class="btn sm" data-ci="${esc(c.id)}" data-has="${c.hasInfo ? 1 : ''}">${c.hasInfo ? `${icon('building', 14)} 업체정보` : `${icon('plus', 14)} 정보 입력`}</button>
             <span class="grow"></span>
