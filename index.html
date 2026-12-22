@@ -761,6 +761,8 @@ form>.request-state{padding:0 20px}
 .rep-row.editing{grid-template-columns:minmax(0,1fr) auto}
 .rep-edit{display:inline-flex;align-items:center;gap:4px;justify-self:end}
 .rep-edit .input{width:138px;height:30px;padding:0 6px}
+.hp-table tr.hp-sep td{background:#F3F5F8;color:var(--sub);font-size:12.5px;font-weight:600;padding:7px 12px;text-align:left}
+.hp-table tr.hp-sep.todo td{background:#FFF4EC;color:#C2410C}
 </style>
 
 </head>
@@ -2843,7 +2845,9 @@ PAGES['prod.homepage'] = {
       rows = rows.filter(r => (!st.kind || r.it.kind === st.kind) && (!st.prog || r.prog === st.prog) && Hp.match(st.q, r.it));
       // 기간 보기는 원래 만료일(갱신 전) 순서
       const key = r => st.view === 'unpaid' ? r.h.at : (r.h ? r.h.before : r.exp) || '9999';
-      return rows.sort((a, b) => st.view === 'unpaid' ? (key(a) < key(b) ? 1 : -1) : (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+      // 아직 처리 전(대기)인 것을 위로, 그 안에서는 만료일 순서
+      const grp = r => st.view === 'unpaid' || r.prog === '대기' ? 0 : 1;
+      return rows.sort((a, b) => grp(a) - grp(b) || (st.view === 'unpaid' ? (key(a) < key(b) ? 1 : -1) : (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)));
     };
 
     const draw = () => {
@@ -2860,9 +2864,11 @@ PAGES['prod.homepage'] = {
           ${H.length > st.limit ? `<button class="btn more" id="hpMore">더 보기</button>` : ''}`;
       } else {
         const rows = rowsFor();
-        $('#hpCount', el).textContent = rows.length + '건';
+        const todo = rows.filter(r => r.prog === '대기').length, split = todo > 0 && todo < rows.length;
+        const sep = (label, n, c) => `<tr class="hp-sep ${c}"><td colspan="9">${label} <b>${n}</b>건</td></tr>`;
+        $('#hpCount', el).textContent = rows.length + '건' + (split ? ` (처리할 것 ${todo})` : '');
         body.innerHTML = `<table class="table hp-table"><colgroup><col style="width:76px"><col style="width:20%"><col style="width:110px"><col style="width:120px"><col style="width:116px"><col><col style="width:140px"><col style="width:18%"></colgroup><thead><tr><th class="c">종류</th><th>업체명</th><th class="c">종료일</th><th class="c">갱신여부</th><th class="c">진행상황</th><th>이슈</th><th class="c">수금날짜</th><th>도메인</th>${edit ? '<th class="c">작업</th>' : ''}</tr></thead>
-          <tbody>${rows.slice(0, st.limit).map((r, i) => this.tr(r, i, edit)).join('') || '<tr><td colspan="9" class="empty">해당 항목이 없어요 🎉</td></tr>'}</tbody></table>
+          <tbody>${rows.slice(0, st.limit).map((r, i) => (split && i === 0 ? sep('처리할 것', todo, 'todo') : split && i === todo ? sep('처리 끝난 것', rows.length - todo, '') : '') + this.tr(r, i, edit)).join('') || '<tr><td colspan="9" class="empty">해당 항목이 없어요 🎉</td></tr>'}</tbody></table>
           ${rows.length > st.limit ? `<button class="btn more" id="hpMore">더 보기 (${rows.length - st.limit})</button>` : ''}`;
         this.bind(body, rows, set, draw);
       }
