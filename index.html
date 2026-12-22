@@ -763,6 +763,9 @@ form>.request-state{padding:0 20px}
 .rep-edit .input{width:138px;height:30px;padding:0 6px}
 .hp-table tr.hp-sep td{background:#F3F5F8;color:var(--sub);font-size:12.5px;font-weight:600;padding:7px 12px;text-align:left}
 .hp-table tr.hp-sep.todo td{background:#FFF4EC;color:#C2410C}
+.hp-dom{display:flex;align-items:center;gap:4px;min-width:0}
+.hp-dom .icon-btn{flex:none;color:#9AA1AD}
+.hp-dom .icon-btn:hover{color:var(--primary)}
 </style>
 
 </head>
@@ -2779,6 +2782,11 @@ const Hp = {
   kindChip(k) { return `<span class="kchip k-${esc(k)}">${esc(k)}</span>`; },
   decPill(d) { return `<span class="dec d-${esc(d)}">${esc(d)}</span>`; },
   stPill(s) { return `<span class="stp s-${esc(s)}">${esc(s)}</span>`; },
+  // 도메인 + 복사 버튼
+  domCell(domain, html) {
+    if (!domain) return '';
+    return `<span class="hp-dom"><span class="ell" title="${esc(domain)}">${html || esc(domain)}</span><button type="button" class="icon-btn sm" data-copydom="${esc(domain)}" title="도메인 복사" aria-label="${esc(domain)} 복사">${icon('copy', 13)}</button></span>`;
+  },
   match(q, it) {
     if (!q) return true;
     const s = (it.client + ' ' + it.domain + ' ' + it.id).toLowerCase().replace(/\s+/g, '');
@@ -2860,7 +2868,7 @@ PAGES['prod.homepage'] = {
         body.innerHTML = `<table class="table hp-table"><colgroup><col style="width:140px"><col style="width:76px"><col><col style="width:110px"><col style="width:110px"><col style="width:96px"><col style="width:110px"><col style="width:22%"></colgroup><thead><tr><th class="c">처리일시</th><th class="c">종류</th><th>업체명</th><th class="c">갱신 전</th><th class="c">갱신 후</th><th class="c">갱신여부</th><th class="c">수금날짜</th><th>도메인</th></tr></thead>
           <tbody>${H.slice(0, st.limit).map(h => `<tr><td class="c num">${esc(h.at.slice(0, 16))}</td><td class="c">${Hp.kindChip(h.kind)}</td><td><b>${esc(h.client)}</b></td>
             <td class="c num muted">${esc(h.before)}</td><td class="c num"><b>${esc(h.after)}</b></td><td class="c">${Hp.decPill(h.decision)}</td><td class="c num">${esc(h.paidAt) || '-'}</td>
-            <td class="muted ell">${esc(h.domain)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">이력이 없어요</td></tr>'}</tbody></table>
+            <td class="muted ell">${Hp.domCell(h.domain)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">이력이 없어요</td></tr>'}</tbody></table>
           ${H.length > st.limit ? `<button class="btn more" id="hpMore">더 보기</button>` : ''}`;
       } else {
         const rows = rowsFor();
@@ -2872,6 +2880,7 @@ PAGES['prod.homepage'] = {
           ${rows.length > st.limit ? `<button class="btn more" id="hpMore">더 보기 (${rows.length - st.limit})</button>` : ''}`;
         this.bind(body, rows, set, draw);
       }
+      $$('[data-copydom]', body).forEach(b => b.onclick = () => copyText(b.dataset.copydom, `${b.dataset.copydom} 복사했어요.`));
       const more = $('#hpMore', el); if (more) more.onclick = () => { st.limit += 200; draw(); };
     };
 
@@ -2895,7 +2904,7 @@ PAGES['prod.homepage'] = {
       <td class="c">${canRow ? `<select class="cellsel prog-${esc(r.prog)}" data-prog>${['대기', '갱신완료', '확인완료'].map(p => `<option ${p === r.prog ? 'selected' : ''}>${p}</option>`).join('')}</select>` : `<span class="stp s-${esc(r.prog)}">${esc(r.prog)}</span>`}</td>
       <td>${canRow ? `<input class="cellin" data-memo value="${esc(it.memo)}" placeholder="-">` : esc(it.memo)}</td>
       <td class="c">${canRow ? `<input class="cellin ${paid ? '' : 'is-empty'}" type="date" data-paid value="${esc(paid)}" title="수금날짜">` : esc(paid || '-')}</td>
-      <td class="muted ell">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(it.domain)}</a>` : esc(it.domain)}</td>
+      <td class="muted ell">${Hp.domCell(it.domain, link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(it.domain)}</a>` : '')}</td>
       ${edit ? `<td class="c list-actions">${canRow ? `<button class="btn sm" data-edit aria-label="${esc(it.client)} 정보 수정">수정</button>` : '–'}</td>` : ''}
     </tr>`;
   },
