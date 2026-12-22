@@ -766,6 +766,9 @@ form>.request-state{padding:0 20px}
 .hp-dom{display:flex;align-items:center;gap:4px;min-width:0}
 .hp-dom .icon-btn{flex:none;color:#9AA1AD}
 .hp-dom .icon-btn:hover{color:var(--primary)}
+.hp-table tr.hp-sep.ing td{background:#EEF3FF;color:#3654C9}
+.cellsel.prog-신청중{background:#EEF3FF;color:#3654C9}
+.s-신청중{background:#EEF3FF;color:#3654C9}
 </style>
 
 </head>
@@ -814,7 +817,7 @@ const WRITE_FEEDBACK = {
   'admin.saveSettings': 'save', 'admin.updateUser': 'save', 'admin.viewOrder': 'save',
   'auth.changePin': 'save', 'auth.signup': 'save', 'clients.saveInfo': 'save', 'clients.setActive': 'save', 'clients.delete': 'save',
   'comments.add': 'save', 'comments.confirm': 'save', 'comments.confirmAll': 'save', 'comments.delete': 'delete',
-  'hp.addManual': 'save', 'hp.complete': 'save', 'hp.decide': 'save', 'hp.deleteManual': 'delete',
+  'hp.addManual': 'save', 'hp.complete': 'save', 'hp.decide': 'save', 'hp.progress': 'save', 'hp.deleteManual': 'delete',
   'hp.saveInfo': 'save', 'hp.setPaid': 'save', 'hp.undo': 'save',
   'pay.delete': 'delete', 'pay.save': 'save', 'prod.add': 'save', 'prod.delete': 'delete', 'prod.update': 'save',
   'proj.client': 'save', 'report.set': 'save', 'proj.delete': 'delete', 'proj.goalSet': 'save', 'proj.save': 'save',
@@ -2753,7 +2756,9 @@ PAGES['prod.calendar'] = {
 
   <script>
 /* ===== 제작 > 홈페이지 갱신 ===== */
-const HP_DECISIONS = ['미검토', '갱신필요', '갱신불필요', '보류'];
+const HP_DECISIONS = ['미검토', '갱신필요', '갱신불필요'];
+// 갱신여부별 진행상황 단계
+const HP_PROGS = { '미검토': ['대기', '갱신완료'], '갱신필요': ['대기', '신청중', '갱신완료'], '갱신불필요': ['대기', '확인완료'] };
 const HP_KINDS = ['호스팅', 'SSL', '도메인'];
 const HP_STATUS = ['결정대기', '갱신대기', '갱신완료', '확인완료'];
 
@@ -2809,7 +2814,7 @@ PAGES['prod.homepage'] = {
       <div class="card hp-ctrl">
         <label>조회 <select class="input sm" id="hpView">${VIEWS.map(([k, l]) => `<option value="${k}" ${st.view === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>종류 <select class="input sm" id="hpKind"><option value="">전체</option>${HP_KINDS.map(k => `<option>${k}</option>`).join('')}</select></label>
-        <label>진행상황 <select class="input sm" id="hpProg"><option value="">전체</option><option>대기</option><option>갱신완료</option><option>확인완료</option></select></label>
+        <label>진행상황 <select class="input sm" id="hpProg"><option value="">전체</option><option>대기</option><option>신청중</option><option>갱신완료</option><option>확인완료</option></select></label>
         <input class="input sm" id="hpQ" placeholder="업체·도메인 검색" style="width:180px">
         <span class="grow"></span><b id="hpCount"></b>
         <button class="btn sm" id="hpRefresh" title="새로고침">${icon('refresh', 14)}</button>
@@ -2828,7 +2833,7 @@ PAGES['prod.homepage'] = {
       const d = st.data, items = d.items, H = d.history.filter(h => h.id);
       const byId = {}; items.forEach(it => byId[it.id] = it);
       const fromH = h => ({ it: byId[h.id] || { id: h.id, client: h.client, kind: h.kind, domain: h.domain, decision: h.decision, expiry: h.after }, h, exp: h.after, prog: '갱신완료' });
-      const fromI = it => ({ it, exp: it.expiry, prog: it.decision === '갱신불필요' ? '확인완료' : '대기' });
+      const fromI = it => ({ it, exp: it.expiry, prog: it.prog || '대기' });
       const range = (a, b) => {
         // 기간 안에 만료였던 항목: 아직 처리 전(원장) + 이미 갱신한 것(이력의 갱신 전 만료일)
         const done = H.filter(h => h.before >= a && h.before <= b);
@@ -2843,7 +2848,7 @@ PAGES['prod.homepage'] = {
       else if (st.view === 'overdue' || st.view === 'week') rows = items.filter(it =>
         it.expiry && it.decision !== '갱신불필요' && (st.view === 'overdue' ? it.expiry < BOOT.today :
           it.expiry >= BOOT.today && it.expiry <= D.add(BOOT.today, 7))).map(fromI);
-      else if (st.view === 'decide') rows = items.filter(it => (it.decision === '미검토' || it.decision === '보류') && it.expiry >= D.add(BOOT.today, -30) && it.expiry <= P.to).map(fromI);
+      else if (st.view === 'decide') rows = items.filter(it => it.decision === '미검토' && it.expiry >= D.add(BOOT.today, -30) && it.expiry <= P.to).map(fromI);
       else if (st.view === 'unpaid') rows = H.filter(h => {
         if (h.paidAt || h.decision === '갱신불필요') return false;
         const it = byId[h.id];
@@ -2853,8 +2858,8 @@ PAGES['prod.homepage'] = {
       rows = rows.filter(r => (!st.kind || r.it.kind === st.kind) && (!st.prog || r.prog === st.prog) && Hp.match(st.q, r.it));
       // 기간 보기는 원래 만료일(갱신 전) 순서
       const key = r => st.view === 'unpaid' ? r.h.at : (r.h ? r.h.before : r.exp) || '9999';
-      // 아직 처리 전(대기)인 것을 위로, 그 안에서는 만료일 순서
-      const grp = r => st.view === 'unpaid' || r.prog === '대기' ? 0 : 1;
+      // 대기 → 신청중 → 처리 끝 순서로 묶고, 그 안에서는 만료일 순서
+      const grp = r => st.view === 'unpaid' || r.prog === '대기' ? 0 : r.prog === '신청중' ? 1 : 2;
       return rows.sort((a, b) => grp(a) - grp(b) || (st.view === 'unpaid' ? (key(a) < key(b) ? 1 : -1) : (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)));
     };
 
@@ -2872,11 +2877,14 @@ PAGES['prod.homepage'] = {
           ${H.length > st.limit ? `<button class="btn more" id="hpMore">더 보기</button>` : ''}`;
       } else {
         const rows = rowsFor();
-        const todo = rows.filter(r => r.prog === '대기').length, split = todo > 0 && todo < rows.length;
-        const sep = (label, n, c) => `<tr class="hp-sep ${c}"><td colspan="9">${label} <b>${n}</b>건</td></tr>`;
-        $('#hpCount', el).textContent = rows.length + '건' + (split ? ` (처리할 것 ${todo})` : '');
+        const todo = rows.filter(r => r.prog === '대기').length, ing = rows.filter(r => r.prog === '신청중').length;
+        const secs = [['처리할 것', todo, 'todo'], ['신청중', ing, 'ing'], ['처리 끝난 것', rows.length - todo - ing, '']].filter(x => x[1]);
+        const sepAt = {};
+        if (secs.length > 1) secs.reduce((at, [label, n, c]) => { sepAt[at] = `<tr class="hp-sep ${c}"><td colspan="9">${label} <b>${n}</b>건</td></tr>`; return at + n; }, 0);
+        const left = [todo && `처리할 것 ${todo}`, ing && `신청중 ${ing}`].filter(Boolean).join(' · ');
+        $('#hpCount', el).textContent = rows.length + '건' + (secs.length > 1 && left ? ` (${left})` : '');
         body.innerHTML = `<table class="table hp-table"><colgroup><col style="width:76px"><col style="width:20%"><col style="width:110px"><col style="width:120px"><col style="width:116px"><col><col style="width:140px"><col style="width:18%"></colgroup><thead><tr><th class="c">종류</th><th>업체명</th><th class="c">종료일</th><th class="c">갱신여부</th><th class="c">진행상황</th><th>이슈</th><th class="c">수금날짜</th><th>도메인</th>${edit ? '<th class="c">작업</th>' : ''}</tr></thead>
-          <tbody>${rows.slice(0, st.limit).map((r, i) => (split && i === 0 ? sep('처리할 것', todo, 'todo') : split && i === todo ? sep('처리 끝난 것', rows.length - todo, '') : '') + this.tr(r, i, edit)).join('') || '<tr><td colspan="9" class="empty">해당 항목이 없어요 🎉</td></tr>'}</tbody></table>
+          <tbody>${rows.slice(0, st.limit).map((r, i) => (sepAt[i] || '') + this.tr(r, i, edit)).join('') || '<tr><td colspan="9" class="empty">해당 항목이 없어요 🎉</td></tr>'}</tbody></table>
           ${rows.length > st.limit ? `<button class="btn more" id="hpMore">더 보기 (${rows.length - st.limit})</button>` : ''}`;
         this.bind(body, rows, set, draw);
       }
@@ -2894,6 +2902,8 @@ PAGES['prod.homepage'] = {
     const cls = done || r.prog === '확인완료' ? '' : n !== null && n < 0 ? 'over' : n !== null && n <= 30 ? 'soon' : '';
     const canRow = edit && it.row;
     const dec = done && r.h ? r.h.decision : it.decision;
+    const progs = (HP_PROGS[dec] || HP_PROGS['미검토']).slice();
+    if (progs.indexOf(r.prog) < 0) progs.push(r.prog);
     const link = it.adminUrl && /^https?:\/\/[^/]+\./.test(it.adminUrl) ? it.adminUrl : '';
     const paid = r.h ? (r.h.paidAt || '') : (it.paidAt || '');
     return `<tr class="hp-tr ${r.prog === '확인완료' ? 'muted-row' : ''}" data-i="${i}">
@@ -2901,7 +2911,7 @@ PAGES['prod.homepage'] = {
       <td>${canRow ? `<button class="linkbtn" data-edit title="눌러서 수정">${esc(it.client)}</button>` : `<b>${esc(it.client)}</b>`}</td>
       <td class="c num"><span class="exp ${cls}">${esc(r.exp || '-')}</span></td>
       <td class="c">${canRow ? `<select class="cellsel dec-${esc(dec)}" data-dec>${HP_DECISIONS.map(d => `<option ${d === dec ? 'selected' : ''}>${d}</option>`).join('')}</select>` : `<span class="dec d-${esc(dec)}">${esc(dec)}</span>`}</td>
-      <td class="c">${canRow ? `<select class="cellsel prog-${esc(r.prog)}" data-prog>${['대기', '갱신완료', '확인완료'].map(p => `<option ${p === r.prog ? 'selected' : ''}>${p}</option>`).join('')}</select>` : `<span class="stp s-${esc(r.prog)}">${esc(r.prog)}</span>`}</td>
+      <td class="c">${canRow ? `<select class="cellsel prog-${esc(r.prog)}" data-prog>${progs.map(p => `<option ${p === r.prog ? 'selected' : ''}>${p}</option>`).join('')}</select>` : `<span class="stp s-${esc(r.prog)}">${esc(r.prog)}</span>`}</td>
       <td>${canRow ? `<input class="cellin" data-memo value="${esc(it.memo)}" placeholder="-">` : esc(it.memo)}</td>
       <td class="c">${canRow ? `<input class="cellin ${paid ? '' : 'is-empty'}" type="date" data-paid value="${esc(paid)}" title="수금날짜">` : esc(paid || '-')}</td>
       <td class="muted ell">${Hp.domCell(it.domain, link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(it.domain)}</a>` : '')}</td>
@@ -2945,10 +2955,15 @@ PAGES['prod.homepage'] = {
         if (r.prog === '갱신완료') {
           if (!r.h) return draw();
           if (!confirm(`${it.client} 갱신 완료를 취소할까요?\n종료일이 ${r.h.before}(으)로 돌아가고 그 갱신이력 줄이 지워져요.`)) return draw();
+          if (v !== '대기' || r.h.decision === '갱신불필요') return run(prog, withWriteNotice('save', async () => {
+            await request('hp.undo', { id: r.h.id, row: r.h.row });
+            try { return await request('hp.progress', { id: it.id, state: v }); }
+            catch (e) { throw new Error('갱신 완료는 취소됐어요. 진행상황은 다시 골라주세요. ' + e.message); }
+          }));
           return run(prog, call('hp.undo', { id: r.h.id, row: r.h.row }, '갱신 완료를 취소했습니다.'));
         }
-        // 대기 ↔ 확인완료 : 결정 값으로
-        run(prog, call('hp.decide', { id: it.id, decision: v === '확인완료' ? '갱신불필요' : '미검토' }));
+        // 갱신필요: 대기 ↔ 신청중 / 갱신불필요: 대기 ↔ 확인완료 (결정은 그대로)
+        run(prog, call('hp.progress', { id: it.id, state: v }));
       };
       const memo = $('[data-memo]', tr);
       if (memo) memo.onchange = () => run(memo, call('hp.saveInfo', { id: it.id, memo: memo.value }));
