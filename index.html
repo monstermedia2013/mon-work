@@ -2977,7 +2977,6 @@ PAGES['prod.homepage'] = {
   },
 
   edit(it, set) {
-    const manual = String(it.id).startsWith('MANUAL|');
     openModal({
       title: '홈페이지 정보 수정', okText: '저장',
       body: `<div class="field"><label>업체명</label><input class="input" name="client" value="${esc(it.client)}"></div>
@@ -2989,11 +2988,11 @@ PAGES['prod.homepage'] = {
           <div class="field" style="width:170px"><label>종료일</label><input class="input" type="date" name="expiry" value="${esc(it.expiry)}"></div>
           <div class="field grow"><label>이슈·메모</label><input class="input" name="memo" value="${esc(it.memo)}"></div>
         </div>
-        ${manual ? '<button type="button" class="btn sm danger" data-hpdel style="margin-top:10px">이 항목 삭제</button>' : ''}`,
+        ${Hp.canProd() ? `<button type="button" class="btn sm danger" data-hpdel style="margin-top:10px">${icon('trash', 14)} 이 항목 삭제</button>` : ''}`,
       onOpen: f => {
         const del = f.querySelector('[data-hpdel]');
         if (del) del.onclick = async () => {
-          if (!confirm(`${it.client} (${it.kind}) 항목을 삭제할까요?`)) return;
+          if (!confirm(`이 항목을 목록에서 삭제할까요?\n\n업체명: ${it.client}\n종류: ${it.kind}\n도메인: ${it.domain || '-'}\n종료일: ${it.expiry || '-'}\n\n기존 제작팀 시트의 홈페이지 원장에서도 지워지고, 되돌리기 버튼은 없어요.`)) return;
           try { set(await call('hp.deleteManual', { id: it.id })); $('#modal').close(); } catch (e) { fail(e); }
         };
       },
