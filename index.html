@@ -1510,18 +1510,35 @@ function orderPeople(list, getId) {
   const base = list.map((x, i) => [x, i]);
   if (ord.length) base.sort((a, b) => idx(getId(a[0])) - idx(getId(b[0])) || a[1] - b[1]);
   else base.sort((a, b) => (getId(b[0]) === BOOT.me.id) - (getId(a[0]) === BOOT.me.id) || a[1] - b[1]);
-  return base.map(x => x[0]);
+  // 퇴사자는 늘 맨 뒤
+  return base.map(x => x[0]).sort((a, b) => Former.is(getId(a)) - Former.is(getId(b)));
 }
+
+/** 퇴사자: 평소엔 숨기고, 고를 때만 기록을 보여준다 */
+const Former = {
+  sel: '',
+  is(id) { return (BOOT.former || []).some(s => s.id === id); },
+  of(team) { return (BOOT.former || []).filter(s => s.team === team); },
+  /** 화면 표시용 이름: 퇴사자면 '(퇴사자)'를 붙임 */
+  name(name, id) { return this.is(id) ? name + ' (퇴사자)' : name || ''; },
+  hidden(id) { return this.is(id) && id !== this.sel; },
+  picker(team) {
+    const list = this.of(team);
+    if (!list.length) return '';
+    return `<select class="input" data-former style="width:auto" title="퇴사자 기록 보기" aria-label="퇴사자 기록 보기"><option value="">퇴사자 숨김</option>${list.map(s => `<option value="${esc(s.id)}" ${s.id === this.sel ? 'selected' : ''}>${esc(this.name(s.name, s.id))}</option>`).join('')}</select>`;
+  },
+  bind(el, redraw) { const s = $('[data-former]', el); if (s) s.onchange = () => { this.sel = s.value; redraw(); }; }
+};
 
 /** 관리자: 담당자 순서 정하기 */
 const ViewOrder = {
   btn() { return has('admin') ? `<button class="btn" data-vieworder title="담당자 보기 순서">${icon('users', 16)} 순서</button>` : ''; },
   bind(el) { const b = $('[data-vieworder]', el); if (b) b.onclick = () => this.open(); },
   open() {
-    const all = BOOT.staff.filter(s => s.roles.indexOf('staff') >= 0).concat((BOOT.former || []));
+    const all = BOOT.staff.filter(s => s.roles.indexOf('staff') >= 0);
     let list = orderPeople(all.slice());
     if (!(BOOT.viewOrder || []).length) list = all.slice();
-    const row = (s, i) => `<div class="vo-row" data-id="${esc(s.id)}">${avatar(s)}<span class="grow">${esc(s.name)} <small class="muted">${esc(s.team === 'SNS' ? 'SNS팀' : s.team === 'PROD' ? '제작팀' : '')}${s.inactive ? ' · 비활성' : ''}</small></span>
+    const row = (s, i) => `<div class="vo-row" data-id="${esc(s.id)}">${avatar(s)}<span class="grow">${esc(s.name)} <small class="muted">${esc(s.team === 'SNS' ? 'SNS팀' : s.team === 'PROD' ? '제작팀' : '')}</small></span>
       <button type="button" class="icon-btn sm" data-up ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button><button type="button" class="icon-btn sm" data-down ${i === list.length - 1 ? 'disabled' : ''} aria-label="아래로">▼</button></div>`;
     openModal({
       title: '담당자 보기 순서', okText: '저장',
@@ -1880,7 +1897,7 @@ const Sns = {
     tasks.forEach(t => {
       if (!seen.has(t.ownerId)) { seen.add(t.ownerId); list.push({ id: t.ownerId, name: t.owner, color: '#9AA1AD', inactive: true }); }
     });
-    return orderPeople(list);
+    return orderPeople(list.map(s => Former.is(s.id) ? Object.assign({}, BOOT.former.find(f => f.id === s.id)) : s));
   },
 
   cmtsFor(comments, kind, targetId) {
@@ -2063,7 +2080,7 @@ PAGES['sns.today'] = {
         const ceoLast = cardCm.filter(c => c.ceo).slice(-1)[0];
         const w = canWrite(p.id) && !p.inactive;
         return `<div class="pcard card" style="--c:${esc(p.color)}">
-          <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}${p.inactive ? ' <span class="pill">비활성</span>' : ''}</h3>
+          <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}${p.inactive ? ' <span class="pill">퇴사자</span>' : ''}</h3>
             <span class="sub">${mine.length ? `오늘 ${mine.length}건 · 남은 ${mine.length - d}건` : '오늘 업무 없음'}${old.length ? ` · 밀린 ${old.length}건` : ''}</span></div>${ring(d, mine.length, 52)}</div>
           ${ceoLast ? `<div class="ceo-note" data-card="${esc(cardKey)}" data-name="${esc(p.name)}">${icon('crown', 14)}<span>${esc(ceoLast.text)}</span></div>` : ''}
           <div class="sub-title">오늘 할 일</div>
@@ -2119,13 +2136,14 @@ PAGES['sns.week'] = {
     el.innerHTML = `<div class="page-head"><div><h1>SNS팀 주간 보드</h1>
         ${Sns.dateNav(`${D.label(mon)} ~ ${D.label(fri)}`, mon !== D.monday(BOOT.today) ? `<button class="btn sm" data-thisweek>이번 주</button>` : '')}</div>
       <div class="row wrap">${amStaff ? `<button class="btn" id="copyWeek">지난주 불러오기</button>` : ''}
-        ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+        ${Former.picker('SNS')}${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <div class="legend" style="margin-bottom:12px">${Types.list('SNS').map(t => `<span>${Types.badge('SNS', t.name)} ${esc(t.name)}</span>`).join('')}
         <span class="muted">· 업무를 끌어서 다른 날로 옮길 수 있어요</span></div>
       <div class="card week-wrap"><div class="week" id="week">${skeleton(6)}</div></div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.week', { week: D.add(mon, b.dataset.nav === '1' ? 7 : -7) }));
     const tw = $('[data-thisweek]', el); if (tw) tw.onclick = () => App.go('sns.week', {});
     $('#refresh', el).onclick = () => load(); ViewOrder.bind(el);
+    Former.bind(el, () => draw());
     const cw = $('#copyWeek', el);
     if (cw) cw.onclick = async () => {
       if (!confirm('지난주 내 업무(업체·유형)를 이번 주 같은 요일에 복사할까요? 완료 체크와 링크는 비워집니다.')) return;
@@ -2136,9 +2154,10 @@ PAGES['sns.week'] = {
     };
 
     const draw = () => {
-      const people = Sns.people(ctx.tasks);
+      const shown = ctx.tasks.filter(t => !Former.hidden(t.ownerId));
+      const people = Sns.people(shown);
       const head = `<div class="wk-h wk-name"></div>` + days.map(d => {
-        const dayTasks = ctx.tasks.filter(t => t.date === d);
+        const dayTasks = shown.filter(t => t.date === d);
         const dn = dayTasks.filter(t => t.done).length;
         return `<div class="wk-h ${d === BOOT.today ? 'today' : ''} ${D.isBiz(d) ? '' : 'off'}"><b>${esc(D.label(d))}</b><span class="sub">${dn}/${dayTasks.length} 완료</span></div>`;
       }).join('') + `<div class="wk-h">${has('ceo') ? '대표 피드백' : '주간 코멘트'}</div>`;
@@ -2147,11 +2166,11 @@ PAGES['sns.week'] = {
         const wc = Sns.cmtsFor(ctx.comments, '주', wKey);
         const last = wc.slice(-2);
         const w = canWrite(p.id) && !p.inactive;
-        return `<div class="wk-name"><div class="row">${avatar(p, 'sm')}<b>${esc(p.name)}</b></div>
+        return `<div class="wk-name"><div class="row">${avatar(p, 'sm')}<b>${esc(Former.name(p.name, p.id))}</b></div>
             <span class="sub">${ctx.tasks.filter(t => t.ownerId === p.id && t.done).length}/${ctx.tasks.filter(t => t.ownerId === p.id).length}</span></div>` +
           days.map(d => {
             const list = ctx.tasks.filter(t => t.ownerId === p.id && t.date === d);
-            return `<div class="wk-cell ${d === BOOT.today ? 'today' : ''}" data-drop="${esc(p.id)}|${esc(d)}">
+            return `<div class="wk-cell ${d === BOOT.today ? 'today' : ''}" ${p.inactive ? '' : `data-drop="${esc(p.id)}|${esc(d)}"`}>
               ${list.map(t => Sns.taskRow(t, ctx.comments, { drag: true, goal: Goals.pick(ctx.goals, t) })).join('')}
               ${w ? `<button class="wk-add" data-add="${esc(p.id)}|${esc(d)}" aria-label="업무 추가">${icon('plus', 14)}</button>` : ''}</div>`;
           }).join('') +
@@ -2226,9 +2245,9 @@ PAGES['sns.person'] = {
     const w = canWrite(owner) && !p.inactive;
     const ctx = { tasks: [], comments: [], goals: {}, reports: { items: [], noReport: [] }, redraw: () => draw() };
     const canRep = Proj.canEdit() && !p.inactive;
-    el.innerHTML = `<div class="page-head"><div><h1>${esc(p.name)} 월간 업무</h1>
+    el.innerHTML = `<div class="page-head"><div><h1>${esc(Former.name(p.name, p.id))} 월간 업무</h1>
         ${Sns.dateNav(`${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
-      <div class="row wrap">${people.length ? `<select class="input" id="ownerSel" style="width:auto" title="담당자 선택">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}${s.inactive ? ' (비활성)' : ''}</option>`).join('')}</select>` : ''}
+      <div class="row wrap">${people.length ? `<select class="input" id="ownerSel" style="width:auto" title="담당자 선택">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}${s.inactive ? ' (퇴사자)' : ''}</option>`).join('')}</select>` : ''}
         <button class="btn" id="copyToday">${icon('copy', 16)} 오늘 업무 복사</button>
         ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <div id="pSum"></div>
@@ -2403,7 +2422,7 @@ const Prod = {
     (tasks || []).forEach(t => {
       if (!seen.has(t.ownerId)) { seen.add(t.ownerId); list.push({ id: t.ownerId, name: t.owner, color: '#9AA1AD', inactive: true }); }
     });
-    return orderPeople(list);
+    return orderPeople(list.map(s => Former.is(s.id) ? Object.assign({}, BOOT.former.find(f => f.id === s.id)) : s));
   },
 
   allClients() {
@@ -2529,12 +2548,12 @@ PAGES['prod.today'] = {
     el.innerHTML = `<div class="page-head"><div><h1>${isCeo ? '대표님 할 일' : '제작팀 대시보드'}</h1>
         ${Sns.dateNav(D.long(date), date !== BOOT.today ? `<button class="btn sm" data-today>오늘</button>` : '')}</div>
       <div class="row wrap"><input type="date" class="input" style="width:150px" id="pick" value="${esc(date)}">
-        ${ViewOrder.btn()}<button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button></div></div>
+        ${isCeo ? '' : Former.picker('PROD')}${ViewOrder.btn()}<button class="btn" id="refresh" title="새로고침">${icon('refresh', 16)}</button></div></div>
       <div id="hpbar"></div><div id="board"><div class="card pad">${skeleton(6)}</div></div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go(App.page, Object.assign({}, params, { date: b.dataset.nav === '1' ? D.nextBiz(date) : D.prevBiz(date) })));
     const td = $('[data-today]', el); if (td) td.onclick = () => App.go(App.page, Object.assign({}, params, { date: '' }));
     $('#pick', el).onchange = e => e.target.value && App.go(App.page, Object.assign({}, params, { date: e.target.value }));
-    $('#refresh', el).onclick = () => load(); ViewOrder.bind(el);
+    $('#refresh', el).onclick = () => load(); ViewOrder.bind(el); Former.bind(el, () => draw());
 
     const draw = () => {
       const hb = $('#hpbar', el);
@@ -2542,7 +2561,7 @@ PAGES['prod.today'] = {
         hb.innerHTML = `<div class="card hpbar">${icon('globe', 18)}<span>홈페이지 이번 주 만료 <b>${ctx.hp.week}</b>건</span><span class="muted">·</span><span>결정 대기 <b>${ctx.hp.pending}</b>건</span><span class="grow"></span><span class="muted" style="font-size:13px">홈페이지 갱신 →</span></div>`;
         hb.firstChild.onclick = () => App.go('homepage', {});
       }
-      const people = Prod.people(ctx.tasks);
+      const people = Prod.people(ctx.tasks.filter(t => !Former.hidden(t.ownerId)));
       const board = $('#board', el);
       board.innerHTML = people.length ? people.map(p => {
         const today = ctx.tasks.filter(t => t.ownerId === p.id && !t.weekly && t.start <= date && t.end >= date);
@@ -2627,15 +2646,15 @@ PAGES['prod.calendar'] = {
   title: '업무 달력',
   render(el, params) {
     const isCeo = Prod.setBoard() === 'CEO';
-    const people = Prod.staff();
+    const people = Prod.staff().concat(isCeo ? [] : Former.of('PROD'));
     const owner = params.owner || (people.some(s => s.id === BOOT.me.id) ? BOOT.me.id : (people[0] && people[0].id));
     const month = /^\d{4}-\d{2}$/.test(params.month || '') ? params.month : BOOT.today.slice(0, 7);
-    const ownerObj = BOOT.staff.find(s => s.id === owner) || { name: '', color: '#999' };
+    const ownerObj = people.find(s => s.id === owner) || BOOT.staff.find(s => s.id === owner) || { name: '', color: '#999' };
     const first = month + '-01';
     const lastDay = D.fmt(new Date(+month.slice(0, 4), +month.slice(5, 7), 0));
     const gridStart = D.add(first, -((D.dow(first) + 6) % 7));
     const gridEnd = D.add(lastDay, (7 - D.dow(lastDay)) % 7);
-    const w = owner && Prod.canW(owner);
+    const w = owner && Prod.canW(owner) && !Former.is(owner);
     const ctx = { tasks: [], comments: [], projects: [], redraw: () => draw() };
     const mAdd = (m, n) => D.fmt(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).slice(0, 7);
     const months = []; for (let i = -12; i <= 1; i++) months.push(mAdd(BOOT.today.slice(0, 7), i));
@@ -2643,11 +2662,11 @@ PAGES['prod.calendar'] = {
     months.sort().reverse();
 
     if (!owner) { el.innerHTML = `<div class="card empty"><div class="big">👥</div>${isCeo ? '대표 역할이 있는 직원이 없어요. 관리 > 직원 관리에서 역할에 대표를 체크해주세요.' : '제작팀 직원이 아직 없어요.'}</div>`; return; }
-    el.innerHTML = `<div class="page-head"><div><h1>${esc(ownerObj.name)} 업무 달력</h1>
+    el.innerHTML = `<div class="page-head"><div><h1>${esc(Former.name(ownerObj.name, owner))} 업무 달력</h1>
         <div class="datenav"><button class="icon-btn" data-m="-1" aria-label="이전 달">${icon('left')}</button>
           <b>${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월</b><button class="icon-btn" data-m="1" aria-label="다음 달">${icon('right')}</button>
           <select class="input sm" id="monthSel" style="width:auto;margin-left:6px" title="이전 업무일지 바로가기">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월</option>`).join('')}</select></div></div>
-      <div class="row wrap">${people.length > 1 ? `<select class="input" id="ownerSel" style="width:auto">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+      <div class="row wrap">${people.length > 1 ? `<select class="input" id="ownerSel" style="width:auto">${people.map(s => `<option value="${esc(s.id)}" ${s.id === owner ? 'selected' : ''}>${esc(Former.name(s.name, s.id))}</option>`).join('')}</select>` : ''}
         <button class="btn" id="copyToday">${icon('copy', 16)} 오늘 업무 복사</button>
         ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       ${w ? '' : `<div class="muted" style="margin-bottom:10px">${esc(ownerObj.name)}님의 달력은 보기와 코멘트만 할 수 있어요.</div>`}
@@ -3160,7 +3179,9 @@ const Proj = {
     const list = BOOT.staff.filter(s => s.roles.indexOf('staff') >= 0);
     const mine = list.filter(s => s.team === team), other = list.filter(s => s.team !== team);
     const opt = s => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`;
-    return `<option value="">담당자</option>${mine.map(opt).join('')}${other.length ? `<optgroup label="다른 팀">${other.map(opt).join('')}</optgroup>` : ''}`;
+    // 지금 담당자가 퇴사자면 그 이름도 보여준다 (새로 고를 수는 없음)
+    const ex = (BOOT.former || []).find(s => s.id === sel);
+    return `<option value="">담당자</option>${ex ? `<option value="${esc(ex.id)}" selected>${esc(Former.name(ex.name, ex.id))}</option>` : ''}${mine.map(opt).join('')}${other.length ? `<optgroup label="다른 팀">${other.map(opt).join('')}</optgroup>` : ''}`;
   },
   ownerCell(x, team) {
     const sel = `<select class="input sm" data-owner>${this.staffOptions(x ? x.ownerId : this.defaultOwner(team), team)}</select>`;
@@ -3172,7 +3193,8 @@ const Proj = {
   histText(x) {
     const last = String(x.ownerHist || '').split(' / ').filter(Boolean).pop();
     const m = last && last.match(/^(.*?)→(.*?) \(/);
-    return m && m[2] === x.owner ? `${m[1]}→${x.owner}` : (x.owner || '');
+    const nm = Former.name(x.owner, x.ownerId);
+    return m && m[2] === x.owner ? `${m[1]}→${nm}` : nm;
   },
   defaultOwner(team) { return has('staff') && BOOT.me.team === team ? BOOT.me.id : ''; },
   /** 계약별 묶기 */
@@ -3226,7 +3248,7 @@ const Proj = {
     const complete = x.status === '납품완료';
     const delivered = complete && /^\d{4}-\d{2}-\d{2}$/.test(x.end || '');
     const deliveryDate = delivered ? `<time class="delivery-date" datetime="${esc(x.end)}" aria-label="납품일 ${esc(x.end)}">${Number(x.end.slice(5, 7))}/${Number(x.end.slice(8, 10))}</time>` : '';
-    const chipIn = `${icon('globe', 13)}${deliveryDate} 홈페이지 <small class="st">${esc(on ? x.stage : x.status)}</small> <small class="own">${esc(x.owner)}</small>`;
+    const chipIn = `${icon('globe', 13)}${deliveryDate} 홈페이지 <small class="st">${esc(on ? x.stage : x.status)}</small> <small class="own">${esc(Former.name(x.owner, x.ownerId))}</small>`;
     const chip = w ? `<button type="button" class="pchip hp btnchip ${on || complete ? '' : 'off'}" data-hpst="${esc(x.id)}" title="${x.domain ? esc(x.domain) + ' · ' : ''}눌러서 진행 상태 변경">${chipIn}</button>` : `<span class="pchip hp ${on || complete ? '' : 'off'}">${chipIn}</span>`;
     const flag = (k, label) => `<button type="button" class="flag ${x[k] ? 'on' : ''}" ${w && (on || complete) ? `data-flag="${k}"` : 'disabled'}>${x[k] ? '✓ ' : ''}${label}</button>`;
     const dates = on && (x.reportDate || x.dueDate)
@@ -3242,9 +3264,9 @@ const Proj = {
   chip(x) {
     const off = x.status !== '진행중';
     if (x.kind === 'HP') {
-      return `<span class="pchip hp ${off ? 'off' : ''} ${this.reportCls(x)}">${icon('globe', 13)} 홈페이지${!off ? ` <small class="st">${esc(x.stage)}</small>` : ''}${!off && (x.seo || x.mobile) ? ` <small class="flg">${[x.seo ? '검색등록' : '', x.mobile ? '모바일' : ''].filter(Boolean).join('·')} ✓</small>` : ''}${x.reportDate && !off ? ` <small class="rd">${esc(this.reportText(x))}</small>` : ''}${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(x.owner)}</small></span>`;
+      return `<span class="pchip hp ${off ? 'off' : ''} ${this.reportCls(x)}">${icon('globe', 13)} 홈페이지${!off ? ` <small class="st">${esc(x.stage)}</small>` : ''}${!off && (x.seo || x.mobile) ? ` <small class="flg">${[x.seo ? '검색등록' : '', x.mobile ? '모바일' : ''].filter(Boolean).join('·')} ✓</small>` : ''}${x.reportDate && !off ? ` <small class="rd">${esc(this.reportText(x))}</small>` : ''}${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(Former.name(x.owner, x.ownerId))}</small></span>`;
     }
-    return `<span class="pchip ${off ? 'off' : ''}" title="${esc(x.item)} ${esc(String(x.target))}건 · ${esc(x.owner)}">${Types.badge('SNS', x.item)} <b>${esc(String(x.target))}</b>${!off && x.base !== undefined && x.base !== '' && x.target !== x.base ? ` <small class="adj" title="기본 목표 ${esc(String(x.base))} → 이번 달 ${esc(String(x.target))}">기본 ${esc(String(x.base))}</small>` : ''}${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(Proj.histText(x))}</small></span>`;
+    return `<span class="pchip ${off ? 'off' : ''}" title="${esc(x.item)} ${esc(String(x.target))}건 · ${esc(Former.name(x.owner, x.ownerId))}">${Types.badge('SNS', x.item)} <b>${esc(String(x.target))}</b>${!off && x.base !== undefined && x.base !== '' && x.target !== x.base ? ` <small class="adj" title="기본 목표 ${esc(String(x.base))} → 이번 달 ${esc(String(x.target))}">기본 ${esc(String(x.base))}</small>` : ''}${off ? ` <small>${esc(x.status)}</small>` : ''} <small class="own">${esc(Proj.histText(x))}</small></span>`;
   },
 
   /** 등록·수정 창 */
@@ -3542,7 +3564,8 @@ PAGES.projects = {
       const owners = [...new Set(items.map(x => x.owner).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
       const owner = $('#pjOwner', el);
       owner.options.length = 2;
-      owners.forEach(name => owner.add(new Option(name, 'name:' + name)));
+      const gone = name => (BOOT.former || []).some(s => s.name === name) && !BOOT.staff.some(s => s.name === name);
+      owners.sort((a, b) => gone(a) - gone(b)).forEach(name => owner.add(new Option(gone(name) ? name + ' (퇴사자)' : name, 'name:' + name)));
       owner.value = st.owner;
       if (!owner.value) st.owner = '';
       draw();
@@ -3624,7 +3647,7 @@ PAGES['sns.goals'] = {
     el.innerHTML = `<div class="page-head"><div><h1>SNS팀 월간 목표</h1>
         ${Sns.dateNav(`${y}년 ${m}월`, month !== BOOT.today.slice(0, 7) ? `<button class="btn sm" data-thism>이번 달</button>` : '')}</div>
       <div class="row wrap"><button class="btn" id="goProj">${icon('project', 16)} 프로젝트에서 목표 수정</button>
-        ${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
+        ${Former.picker('SNS')}${ViewOrder.btn()}<button class="btn" id="refresh">${icon('refresh', 16)}</button></div></div>
       <p class="muted" id="gPer" style="margin:-6px 0 14px;font-size:13px">업체별 보고일 기준: 지난달 마감 다음 날 ~ 이번 달 마감 (보고일이 주말·공휴일이면 앞 평일)</p>
       <div id="gBody"><div class="card pad">${skeleton(6)}</div></div>`;
     $$('[data-nav]', el).forEach(b => b.onclick = () => App.go('sns.goals', { month: shift(b.dataset.nav === '1' ? 1 : -1) }));
@@ -3649,21 +3672,22 @@ PAGES['sns.goals'] = {
           }
           owners.get(x.ownerId).items.push(x);
         });
-        const list = orderPeople(Array.from(owners.values()), o => o.p.id);
+        const list = orderPeople(Array.from(owners.values()), o => o.p.id).filter(o => !Former.hidden(o.p.id));
+        const hid = Array.from(owners.values()).filter(o => Former.hidden(o.p.id));
         // 진도: 이번 달이면 지난 날짜 비율, 지난 달이면 100%
         // 가장 많은 업체의 기간은 위에 한 번만, 다른 기간만 업체 옆에 표시
         const perCnt = {};
         r.items.forEach(x => { const k = x.from + '|' + x.to; perCnt[k] = (perCnt[k] || 0) + 1; });
         const mainPer = Object.keys(perCnt).sort((a, b) => perCnt[b] - perCnt[a])[0] || '';
         if (mainPer) $('#gPer', el).innerHTML = `목표 기간 <b style="color:var(--text)">${esc(Goals.md(mainPer.split('|')[0]))} ~ ${esc(Goals.md(mainPer.split('|')[1]))}</b> · 업체별 보고일 기준 (지난달 마감 다음 날 ~ 이번 달 마감, 주말·공휴일이면 앞 평일)${Object.keys(perCnt).length > 1 ? ' · 기간이 다른 업체는 이름 아래 표시' : ''}`;
-        box.innerHTML = list.map(({ p, items }) => {
+        box.innerHTML = (hid.length ? `<p class="muted" style="margin:0 0 12px;font-size:13px;grid-column:1/-1">${hid.map(o => `${esc(Former.name(o.p.name, o.p.id))} 담당 목표 ${o.items.length}건`).join(', ')}은 숨겨져 있어요. 위의 "퇴사자 숨김"에서 이름을 고르면 볼 수 있어요.</p>` : '') + list.map(({ p, items }) => {
           const tgt = items.reduce((s, x) => s + (x.target || 0), 0);
           const dn = items.reduce((s, x) => s + Math.min(x.done, x.target || x.done), 0);
           const byClient = new Map();
           items.forEach(x => { if (!byClient.has(x.client)) byClient.set(x.client, []); byClient.get(x.client).push(x); });
           const clients = Array.from(byClient.entries()).sort((a, b) => a[0].localeCompare(b[0], 'ko'));
           return `<div class="card goal-card">
-            <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(p.name)}</h3>
+            <div class="pcard-head">${avatar(p, 'lg')}<div class="grow"><h3>${esc(Former.name(p.name, p.id))}</h3>
               <span class="sub">업체 ${clients.length}곳 · 목표 ${tgt}건 중 ${dn}건 완료</span></div>${ring(dn, tgt, 56)}</div>
             <div class="goal-rows">${clients.map(([c, xs]) => `<div class="goal-row">
               <div class="goal-client">${esc(c)}${xs.some(x => x.status !== '진행중') ? ' <small class="muted">종료</small>' : ''}${xs[0].from + '|' + xs[0].to !== mainPer ? `<small class="gper" title="${xs[0].reportDay ? `보고일 ${xs[0].reportDay}일 기준 목표 기간` : '보고 없음 (25일 기준으로 셈)'}">${esc(Goals.md(xs[0].from))} ~ ${esc(Goals.md(xs[0].to))}</small>` : ''}</div>
@@ -3680,7 +3704,7 @@ PAGES['sns.goals'] = {
         $$('[data-adj]', box).forEach(c => c.onclick = () => Goals.adjust(ctx.items.find(x => x.id === c.dataset.adj), month, load));
       } catch (e) { loadError($('#gBody', el), e, load); }
     };
-    $('#refresh', el).onclick = load; ViewOrder.bind(el);
+    $('#refresh', el).onclick = load; ViewOrder.bind(el); Former.bind(el, load);
     load();
   }
 };
@@ -3753,9 +3777,9 @@ PAGES.clients = {
       const sel = $('#ciOwner', el);
       const m = new Map();
       projs.forEach(x => { if (x.ownerId && x.owner) m.set(x.ownerId, { name: x.owner, sns: x.kind === 'SNS' || (m.get(x.ownerId) || {}).sns }); });
-      const opts = Array.from(m.entries()).sort((a, b) => (b[1].sns - a[1].sns) || a[1].name.localeCompare(b[1].name, 'ko'));
+      const opts = Array.from(m.entries()).sort((a, b) => Former.is(a[0]) - Former.is(b[0]) || (b[1].sns - a[1].sns) || a[1].name.localeCompare(b[1].name, 'ko'));
       if (st.owner && !m.has(st.owner)) st.owner = '';
-      sel.innerHTML = '<option value="">담당별</option>' + opts.map(([id, o]) => `<option value="${esc(id)}" ${id === st.owner ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
+      sel.innerHTML = '<option value="">담당별</option>' + opts.map(([id, o]) => `<option value="${esc(id)}" ${id === st.owner ? 'selected' : ''}>${esc(Former.name(o.name, id))}</option>`).join('');
     };
 
     /** 업체별 계약 요약 */
@@ -3982,7 +4006,7 @@ PAGES['admin.staff'] = {
       $('#staffTabs', el).innerHTML = [
         ['pending', '승인 대기', data.pending.length],
         ['active', '활성 직원', 0, active.length],
-        ['inactive', '비활성', 0, inactive.length]
+        ['inactive', '퇴사자', 0, inactive.length]
       ].map(([k, label, badge, n]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${label}${n != null ? ` <span class="muted">${n}</span>` : ''}${badge ? `<span class="badge">${badge}</span>` : ''}</button>`).join('');
       $$('[data-tab]', el).forEach(b => b.onclick = () => App.go('admin.staff', { tab: b.dataset.tab }));
       const box = $('#staffBox', el);
@@ -4030,7 +4054,7 @@ function drawActive(box, list, reload) {
       <td class="sub">${esc(u.joined || '')}${u.left ? `<div class="pill warn" style="margin-top:2px" title="마지막 근무일">~${esc(u.left.slice(5).replace('-', '/'))}</div>` : ''}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-edit="${esc(u.id)}">수정</button>
         <button class="btn sm" data-pin="${esc(u.id)}">PIN 초기화</button>
-        ${u.id !== BOOT.me.id ? `<button class="btn sm danger" data-off="${esc(u.id)}">퇴사·비활성</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+        ${u.id !== BOOT.me.id ? `<button class="btn sm danger" data-off="${esc(u.id)}">퇴사 처리</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   $$('[data-pin]', box).forEach(b => b.onclick = () => pinModal(list.find(x => x.id === b.dataset.pin), reload));
   $$('[data-edit]', box).forEach(b => b.onclick = () => {
     const u = list.find(x => x.id === b.dataset.edit);
@@ -4040,18 +4064,19 @@ function drawActive(box, list, reload) {
     const u = list.find(x => x.id === b.dataset.off);
     const others = list.filter(x => x.id !== u.id && x.team === 'SNS' && x.roles.indexOf('staff') >= 0);
     openModal({
-      title: '퇴사·비활성 처리', danger: true, okText: '비활성 처리',
-      body: `<p><b>${esc(u.name)}</b> 님을 비활성 처리합니다.</p>
+      title: '퇴사 처리', danger: true, okText: '퇴사 처리',
+      body: `<p><b>${esc(u.name)}</b> 님을 퇴사 처리합니다.</p>
         <ul class="sub" style="padding-left:18px;margin:8px 0 16px">
           <li>로그인 화면에서 이름이 사라지고 로그인할 수 없습니다.</li>
           <li>지금까지의 업무·목표·코멘트 기록은 그대로 남습니다.</li>
-          <li>나중에 비활성 탭에서 다시 활성화할 수 있어요.</li></ul>
+          <li>대시보드와 목록에서 숨겨지고, 퇴사자를 고를 때만 보여요.</li>
+          <li>나중에 퇴사자 탭에서 다시 활성화할 수 있어요.</li></ul>
         ${u.team === 'SNS' ? `<div class="field"><label>담당 업체 인계 (이번 달 이후 SNS 월 목표)</label>
           <select class="input" name="to"><option value="">인계하지 않음</option>
           ${others.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select></div>` : ''}`,
       async onOk(f) {
         const r = await call('admin.deactivate', { id: u.id, transferTo: f.to ? f.to.value : '' },
-          result => result.moved ? '비활성 처리했고 목표 ' + result.moved + '건을 인계했습니다.' : '비활성 처리했습니다.');
+          result => result.moved ? '퇴사 처리했고 목표 ' + result.moved + '건을 인계했습니다.' : '퇴사 처리했습니다.');
 
         if (r.warning) toast(r.warning, true);
         reload();
@@ -4061,7 +4086,7 @@ function drawActive(box, list, reload) {
 }
 
 function drawInactive(box, list, reload) {
-  if (!list.length) { box.innerHTML = `<div class="empty">비활성 직원이 없습니다.</div>`; return; }
+  if (!list.length) { box.innerHTML = `<div class="empty">퇴사자가 없습니다.</div>`; return; }
   box.innerHTML = `<div class="table-wrap"><table class="table">
     <thead><tr><th>이름</th><th>팀</th><th>퇴사일</th><th></th></tr></thead>
     <tbody>${list.map(u => `<tr>
@@ -4112,7 +4137,7 @@ function userModal(u, reload) {
       ${u.mode === 'edit' ? `<div class="field"><label>아바타 색</label><div class="row wrap" id="colorPick">
         ${COLORS.map(c => `<span class="color-dot ${u.color === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></span>`).join('')}
         </div><input type="hidden" name="color" value="${esc(u.color || '')}"></div>
-      <div class="field"><label>마지막 근무일 (예정, 선택)</label><input class="input" type="date" name="left" value="${esc(u.left || '')}" style="width:180px"><span class="muted" style="font-size:12.5px">관리 화면에서만 보여요. 날짜가 지나도 자동으로 비활성되지 않아요.</span></div>` : ''}`,
+      <div class="field"><label>마지막 근무일 (예정, 선택)</label><input class="input" type="date" name="left" value="${esc(u.left || '')}" style="width:180px"><span class="muted" style="font-size:12.5px">관리 화면에서만 보여요. 날짜가 지나도 자동으로 퇴사 처리되지는 않아요.</span></div>` : ''}`,
     onOpen(f) {
       $$('#colorPick .color-dot', f).forEach(d => d.onclick = () => {
         $$('#colorPick .color-dot', f).forEach(x => x.classList.remove('on'));
